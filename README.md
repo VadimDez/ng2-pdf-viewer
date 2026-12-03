@@ -32,7 +32,7 @@
 
 - [Install](#install)
 - [Usage](#usage)
-- [Migrating from v10](#migrating-from-v10)
+- [Migrating to v11](#migrating-to-v11)
 - [Zoneless support](#zoneless-support)
 - [Options](#options)
 - [Render local PDF file](#render-local-pdf-file)
