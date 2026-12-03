@@ -34,7 +34,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.npm-cache.outputs.cache-hit != 'true'
-        run: npm ci
+        run: npm ci --omit=optional
 
       - name: Run tests
         env:
