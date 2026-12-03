@@ -31,6 +31,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
+          package-manager-cache: false
 
       - name: Install dependencies
         if: steps.npm-cache.outputs.cache-hit != 'true'
