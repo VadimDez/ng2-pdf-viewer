@@ -20,11 +20,11 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Cache node_modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         id: npm-cache
         with:
           path: node_modules
-          key: ${{ runner.os }}-npm-${{ hashFiles('**/package-lock.json') }}
+          key: ${{ runner.os }}-npm-v24-${{ hashFiles('**/package-lock.json') }}
           restore-keys: ${{ runner.os }}-npm
 
       - name: Use Node.js ${{ matrix.node-version }}
