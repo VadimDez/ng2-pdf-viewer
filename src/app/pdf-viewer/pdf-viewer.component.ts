@@ -539,31 +539,43 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
   }
 
   private getDocumentParams() {
-    const srcType = typeof this.src();
+    const src = this.src();
+
+    // Only set when turned on, and before src is merged in, so options passed
+    // in an [src] object always win.
+    const loadingOptions: { disableStream?: boolean; disableRange?: boolean } = {};
+    if (this.disableStream()) {
+      loadingOptions.disableStream = true;
+    }
+    if (this.disableRange()) {
+      loadingOptions.disableRange = true;
+    }
 
     if (!this.cMapsUrl()) {
-      return this.src();
+      return Object.keys(loadingOptions).length > 0 ? this.addSource(loadingOptions, src) : src;
     }
 
     const params: any = {
       cMapUrl: this.cMapsUrl(),
       cMapPacked: true,
-      enableXfa: true
+      enableXfa: true,
+      ...loadingOptions
     };
     params.isEvalSupported = false; // http://cve.org/CVERecord?id=CVE-2024-4367
 
-    if (srcType === 'string') {
-      params.url = this.src();
-    } else if (srcType === 'object') {
-      if ((this.src() as any).byteLength !== undefined) {
-        params.data = this.src();
+    return this.addSource(params, src);
+  }
+
+  private addSource(params: any, src: string | Uint8Array | PDFSource | undefined) {
+    if (typeof src === 'string') {
+      params.url = src;
+    } else if (typeof src === 'object') {
+      if ((src as any).byteLength !== undefined) {
+        params.data = src;
       } else {
-        Object.assign(params, this.src());
+        Object.assign(params, src);
       }
     }
-
-    params.disableStream = this.disableStream();
-    params.disableRange = this.disableRange();
 
     return params;
   }

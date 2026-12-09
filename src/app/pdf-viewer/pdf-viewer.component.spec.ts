@@ -150,8 +150,6 @@ describe(PdfViewerComponent.name, () => {
         cMapPacked: true,
         enableXfa: true,
         isEvalSupported: false,
-        disableStream: false,
-        disableRange: false,
       });
     });
 
@@ -165,8 +163,56 @@ describe(PdfViewerComponent.name, () => {
         cMapPacked: true,
         enableXfa: true,
         isEvalSupported: false,
+      });
+    });
+
+    it('should add disable-stream and disable-range when they are on', () => {
+      pdfViewerFixture.componentRef.setInput('src', src);
+      pdfViewerFixture.componentRef.setInput('c-maps-url', cMapUrl);
+      pdfViewerFixture.componentRef.setInput('disable-stream', true);
+      pdfViewerFixture.componentRef.setInput('disable-range', true);
+
+      expect((pdfViewer as any).getDocumentParams()).toEqual({
+        url: src,
+        cMapUrl,
+        cMapPacked: true,
+        enableXfa: true,
+        isEvalSupported: false,
+        disableStream: true,
+        disableRange: true,
+      });
+    });
+
+    it('should keep disableStream and disableRange passed in an src object', () => {
+      pdfViewerFixture.componentRef.setInput('src', { url: src, disableStream: true, disableRange: false });
+      pdfViewerFixture.componentRef.setInput('c-maps-url', cMapUrl);
+      pdfViewerFixture.componentRef.setInput('disable-range', true);
+
+      const params = (pdfViewer as any).getDocumentParams();
+
+      expect(params.disableStream).toBeTrue();
+      expect(params.disableRange).toBeFalse();
+    });
+
+    it('should apply disable-range when c-maps-url is empty', () => {
+      pdfViewerFixture.componentRef.setInput('c-maps-url', '');
+      pdfViewerFixture.componentRef.setInput('src', src);
+      pdfViewerFixture.componentRef.setInput('disable-range', true);
+
+      expect((pdfViewer as any).getDocumentParams()).toEqual({
+        url: src,
+        disableRange: true,
+      });
+    });
+
+    it('should keep the src object options when c-maps-url is empty', () => {
+      pdfViewerFixture.componentRef.setInput('c-maps-url', '');
+      pdfViewerFixture.componentRef.setInput('src', { url: src, disableStream: false });
+      pdfViewerFixture.componentRef.setInput('disable-stream', true);
+
+      expect((pdfViewer as any).getDocumentParams()).toEqual({
+        url: src,
         disableStream: false,
-        disableRange: false,
       });
     });
 
@@ -181,8 +227,6 @@ describe(PdfViewerComponent.name, () => {
         cMapPacked: true,
         enableXfa: true,
         isEvalSupported: false,
-        disableStream: false,
-        disableRange: false,
       });
     });
   });

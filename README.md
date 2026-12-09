@@ -531,6 +531,8 @@ To serve cmaps on your own you need to copy `node_modules/pdfjs-dist/cmaps` to `
 
 Disables streaming of PDF data. To load the entire PDF before rendering begins, use `[disable-range]` instead.
 
+A `disableStream` value passed in an `[src]` options object takes precedence over this input.
+
 This is useful when:
 
 - Loading PDFs from servers that don't properly support streaming
@@ -551,6 +553,8 @@ This is useful when:
 ```
 
 Disables HTTP range requests for PDF data. When set to true, the entire PDF will be fetched in a single request instead of requesting it in chunks.
+
+A `disableRange` value passed in an `[src]` options object takes precedence over this input.
 
 ---
 
