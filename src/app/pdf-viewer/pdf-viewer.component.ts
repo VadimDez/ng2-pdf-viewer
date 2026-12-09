@@ -17,8 +17,8 @@ import {
   input,
   booleanAttribute
 } from '@angular/core';
-import { combineLatest, from, fromEvent, Subject, Subscription } from 'rxjs';
-import { debounceTime, filter, takeUntil } from 'rxjs/operators';
+import { EMPTY, from, fromEvent, Subject, Subscription } from 'rxjs';
+import { debounceTime, filter, switchMap, takeUntil } from 'rxjs/operators';
 import * as PDFJS from 'pdfjs-dist';
 import * as PDFJSViewer from 'pdfjs-dist/web/pdf_viewer.mjs';
 
@@ -363,16 +363,18 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
   public updateSize() {
     this.updateSizeSub$?.unsubscribe();
 
-    this.updateSizeSub$ = combineLatest([
-      from(this._pdf!.getPage(this.pdfViewer.currentPageNumber)),
-      this.zoomService.triggerUpdateSize$
-    ])
-      .pipe(takeUntil(this.destroy$))
+    // The page is fetched on every trigger: the user may have scrolled to
+    // another page since the last rescale.
+    this.updateSizeSub$ = this.zoomService.triggerUpdateSize$
+      .pipe(
+        switchMap(() => (this._pdf ? from(this._pdf.getPage(this.pdfViewer.currentPageNumber)) : EMPTY)),
+        takeUntil(this.destroy$)
+      )
       .subscribe({
         // Wheel and pinch zoom reach this from outside the Angular zone. Back
         // inside it, so pdf.js events triggered by the rescale (pageChange,
         // page-rendered, ...) and zoomChange update zone-based hosts too.
-        next: ([page]: [PDFPageProxy, void]) => {
+        next: (page: PDFPageProxy) => {
           this.ngZone.run(() => this.applySize(page));
         }
       });

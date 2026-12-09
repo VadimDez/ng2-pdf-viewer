@@ -81,6 +81,33 @@ describe(PdfViewerComponent.name, () => {
     });
   });
 
+  describe('updateSize', () => {
+    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    it('should rescale using the page that is current when the zoom changes', async () => {
+      const getPage = jasmine
+        .createSpy('getPage')
+        .and.callFake((pageNumber: number) => Promise.resolve({ pageNumber }));
+      // Skips the real viewer setup, which would replace the stubbed pdfViewer.
+      (pdfViewer as any).isInitialized = true;
+      (pdfViewer as any)._pdf = { numPages: 10, getPage };
+      (pdfViewer as any).pdfViewer = { currentPageNumber: 1, setDocument: () => {} };
+      const applySize = spyOn(pdfViewer as any, 'applySize');
+
+      pdfViewer.updateSize();
+      await wait(30);
+
+      expect(applySize).toHaveBeenCalledWith(jasmine.objectContaining({ pageNumber: 1 }));
+
+      (pdfViewer as any).pdfViewer.currentPageNumber = 7;
+      (pdfViewer as any).zoomService.zoom = 2;
+      await wait(30);
+
+      expect(getPage).toHaveBeenCalledWith(7);
+      expect(applySize.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ pageNumber: 7 }));
+    });
+  });
+
   describe('getValidPageNumber', () => {
     it('should return page if between first and last pages', () => {
       setPdf(10);
