@@ -2,6 +2,7 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { Component, provideZonelessChangeDetection } from '@angular/core';
 
 import { PdfViewerComponent } from './pdf-viewer.component';
+import { ZOOM_DEBOUNCE_TIME } from './services/zoom.service';
 
 import * as PDFJS from 'pdfjs-dist';
 import { GlobalWorkerOptions } from 'pdfjs-dist';
@@ -126,7 +127,7 @@ describe(PdfViewerComponent.name, () => {
       );
 
       pdfViewer.updateSize();
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await new Promise((resolve) => setTimeout(resolve, ZOOM_DEBOUNCE_TIME + 20));
 
       expect(applySize).toHaveBeenCalled();
     });
@@ -146,13 +147,13 @@ describe(PdfViewerComponent.name, () => {
       const applySize = spyOn(pdfViewer as any, 'applySize');
 
       pdfViewer.updateSize();
-      await wait(30);
+      await wait(ZOOM_DEBOUNCE_TIME + 20);
 
       expect(applySize).toHaveBeenCalledWith(jasmine.objectContaining({ pageNumber: 1 }));
 
       (pdfViewer as any).pdfViewer.currentPageNumber = 7;
       (pdfViewer as any).zoomService.zoom = 2;
-      await wait(30);
+      await wait(ZOOM_DEBOUNCE_TIME + 20);
 
       expect(getPage).toHaveBeenCalledWith(7);
       expect(applySize.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ pageNumber: 7 }));
