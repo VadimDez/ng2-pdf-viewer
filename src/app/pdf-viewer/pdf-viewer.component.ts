@@ -287,6 +287,7 @@ export class PdfViewerComponent
 
     if (this._pdf) {
       this._latestScrolledPage = 0;
+      this._pdf?.loadingTask?.destroy();
       this._pdf = undefined;
     }
 
