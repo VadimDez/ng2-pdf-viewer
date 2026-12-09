@@ -161,14 +161,22 @@ No additional configuration is required on the library side.
 - [[render-text]](#render-text)
 - [[render-text-mode]](#render-text-mode)
 - [[rotation]](#rotation)
-- [[zoom]](#zoom)
+- [[(zoom)]](#zoom)
 - [[zoom-scale]](#zoom-scale)
+- [[min-zoom]](#min-zoom)
+- [[max-zoom]](#max-zoom)
+- [[optimize-zoom]](#optimize-zoom)
+- [[wheel-zoom]](#wheel-zoom)
+- [[wheel-ctrl-zoom]](#wheel-ctrl-zoom)
+- [[enable-pan]](#enable-pan)
 - [[original-size]](#original-size)
 - [[fit-to-page]](#fit-to-page)
 - [[show-all]](#show-all)
 - [[autoresize]](#autoresize)
 - [[c-maps-url]](#c-maps-url)
 - [[show-borders]](#show-borders)
+- [[disable-stream]](#disable-stream)
+- [[disable-range]](#disable-range)
 - [(after-load-complete)](#after-load-complete)
 - [(page-rendered)](#page-rendered)
 - [(pages-initialized)](#pages-initialized)
@@ -309,10 +317,10 @@ _Allowed step is 90 degree, ex. 0, 90, 180_
 | -------- | -------- | ---------- |
 | [zoom]   | _number_ | _Optional_ |
 
-Zoom pdf
+Zoom pdf, it supports two-way bindings.
 
 ```
-[zoom]="0.5"
+[(zoom)]="zoom"
 ```
 
 #### [zoom-scale]
@@ -332,6 +340,113 @@ Defines how the Zoom scale is computed when `[original-size]="false"`, by defaul
 ```
 [zoom-scale]="'page-width'"
 ```
+
+---
+
+#### [min-zoom]
+
+| Property   | Type     | Required |
+| ---------- | -------- | -------- |
+| [min-zoom] | _number_ | Optional |
+
+**Default**: `0`, that means no min value.
+
+Define a min value for the zoom.
+
+**Example:**
+
+```html
+[min-zoom]="0.1"
+```
+
+---
+
+#### [max-zoom]
+
+| Property   | Type     | Required |
+| ---------- | -------- | -------- |
+| [max-zoom] | _number_ | Optional |
+
+**Default**: `0`, that means no max value.
+
+Define a max value for the zoom.
+
+**Example:**
+
+```html
+[max-zoom]="10"
+```
+
+---
+
+#### [optimize-zoom]
+
+| Property        | Type      | Required |
+| --------------- | --------- | -------- |
+| [optimize-zoom] | _boolean_ | Optional |
+
+**Default**: `true`
+
+Improves the zooming experience by maintaining the user's viewport position. It calculates and adjusts the scroll position before and after the zoom to prevent unexpected jumps.
+
+> Note: This option is always enabled if `[wheel-zoom]` is set to `true`.
+
+**Example:**
+
+```html
+[optimize-zoom]="true"
+```
+
+---
+
+#### [wheel-zoom]
+
+| Property     | Type      | Required |
+| ------------ | --------- | -------- |
+| [wheel-zoom] | _boolean_ | Optional |
+
+**Default**: `true`
+
+Enables zooming with the mouse wheel. You can control whether zooming requires the `Ctrl` key using `[wheel-ctrl-zoom]`.
+
+```html
+[wheel-zoom]="true"
+```
+
+---
+
+#### [wheel-ctrl-zoom]
+
+| Property          | Type      | Required |
+| ----------------- | --------- | -------- |
+| [wheel-ctrl-zoom] | _boolean_ | Optional |
+
+**Default**: `true`
+
+Allows zooming with the mouse wheel only when the `Ctrl` key is pressed.
+If set to `false`, the mouse wheel will trigger zooming by default (without requiring `Ctrl`), replacing the typical scroll behavior.
+
+```html
+[wheel-ctrl-zoom]="true"
+```
+
+---
+
+#### [enable-pan]
+
+| Property     | Type      | Required |
+| ------------ | --------- | -------- |
+| [enable-pan] | _boolean_ | Optional |
+
+**Default**: `false`
+
+When set to true, enables a "hand tool" mode allowing users to click and drag the PDF document to navigate around. The cursor changes to a grabbing hand while panning is active. Panning starts only with the left mouse button, and links, form fields and other interactive elements in the PDF keep working.
+
+```html
+[enable-pan]="true"
+```
+
+---
 
 #### [original-size]
 
@@ -411,6 +526,49 @@ Show page borders
 ```
 [show-borders]="true"
 ```
+
+---
+
+#### [disable-stream]
+
+| Property         | Type      | Required |
+| ---------------- | --------- | -------- |
+| [disable-stream] | _boolean_ | Optional |
+
+**Default**: `false`
+
+```html
+[disable-stream]="false"
+```
+
+Disables streaming of PDF data. To load the entire PDF before rendering begins, use `[disable-range]` instead.
+
+A `disableStream` value passed in an `[src]` options object takes precedence over this input.
+
+This is useful when:
+
+- Loading PDFs from servers that don't properly support streaming
+- Working with small PDFs where progressive loading isn't necessary
+
+---
+
+#### [disable-range]
+
+| Property        | Type      | Required |
+| --------------- | --------- | -------- |
+| [disable-range] | _boolean_ | Optional |
+
+**Default**: `false`
+
+```html
+[disable-range]="false"
+```
+
+Disables HTTP range requests for PDF data. When set to true, the entire PDF will be fetched in a single request instead of requesting it in chunks.
+
+A `disableRange` value passed in an `[src]` options object takes precedence over this input.
+
+---
 
 #### (after-load-complete)
 

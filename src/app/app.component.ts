@@ -57,6 +57,9 @@ export class AppComponent implements OnInit {
   isOutlineShown = signal(false);
   pdfQuery = signal('');
   mobile = signal(false);
+  minZoom = signal(0.1);
+  maxZoom = signal(10);
+  enablePan = signal(false);
 
   private readonly pdfComponent = viewChild.required(PdfViewerComponent);
 

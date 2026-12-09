@@ -9,6 +9,7 @@ import {
   OnInit,
   OnDestroy,
   AfterViewChecked,
+  AfterViewInit,
   NgZone,
   inject,
   output,
@@ -16,13 +17,15 @@ import {
   input,
   booleanAttribute
 } from '@angular/core';
-import { from, fromEvent, Subject } from 'rxjs';
-import { debounceTime, filter, takeUntil } from 'rxjs/operators';
+import { EMPTY, from, fromEvent, Subject, Subscription } from 'rxjs';
+import { debounceTime, filter, switchMap, takeUntil } from 'rxjs/operators';
 import * as PDFJS from 'pdfjs-dist';
 import * as PDFJSViewer from 'pdfjs-dist/web/pdf_viewer.mjs';
 
 import { createEventBus } from '../utils/event-bus-utils';
 import { assign, isSSR } from '../utils/helpers';
+import { PanService } from './services/pan.service';
+import { ZoomService } from './services/zoom.service';
 
 import type {
   PDFSource,
@@ -83,11 +86,14 @@ function pageTransform(value: unknown): number {
       <div class="pdfViewer"></div>
     </div>
   `,
-  styleUrls: ['./pdf-viewer.component.scss']
+  styleUrls: ['./pdf-viewer.component.scss'],
+  providers: [ZoomService, PanService]
 })
-export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterViewChecked {
+export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterViewChecked, AfterViewInit {
   private element = inject<ElementRef<HTMLElement>>(ElementRef);
   private ngZone = inject(NgZone);
+  private readonly zoomService = inject(ZoomService);
+  private readonly panService = inject(PanService);
 
   static CSS_UNITS = 96.0 / 72.0;
   static BORDER_WIDTH = 9;
@@ -115,6 +121,8 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
   private isInitialized = false;
   private loadingTask?: PDFDocumentLoadingTask | null;
   private destroy$ = new Subject<void>();
+  private updateSizeSub$: Subscription | null = null;
+  private isViewInitialized = false;
 
   readonly afterLoadComplete = output<PDFDocumentProxy>({
     alias: 'after-load-complete'
@@ -144,6 +152,7 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
   readonly zoomScale = input<ZoomScale>('page-width', { alias: 'zoom-scale' });
 
   readonly zoom = input(1, { alias: 'zoom', transform: validZoom });
+  readonly zoomChange = output<number>();
   readonly rotation = input(0, { alias: 'rotation', transform: validRotation });
   readonly externalLinkTarget = input('blank', {
     alias: 'external-link-target'
@@ -161,6 +170,15 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
     alias: 'show-borders',
     transform: booleanAttribute
   });
+
+  readonly isWheelZoom = input(true, { alias: 'wheel-zoom', transform: booleanAttribute });
+  readonly isWheelCtrlZoom = input(true, { alias: 'wheel-ctrl-zoom', transform: booleanAttribute });
+  readonly isOptimizeZoom = input(true, { alias: 'optimize-zoom', transform: booleanAttribute });
+  readonly minZoom = input(0, { alias: 'min-zoom' });
+  readonly maxZoom = input(0, { alias: 'max-zoom' });
+  readonly enablePan = input(false, { alias: 'enable-pan', transform: booleanAttribute });
+  readonly disableStream = input(false, { alias: 'disable-stream', transform: booleanAttribute });
+  readonly disableRange = input(false, { alias: 'disable-range', transform: booleanAttribute });
 
   static getLinkTarget(type: string) {
     switch (type) {
@@ -226,18 +244,33 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
     }
   }
 
+  ngAfterViewInit(): void {
+    this.isViewInitialized = true;
+    this.initZoomListeners();
+    this.updatePanListeners();
+  }
+
   ngOnInit() {
     this.initialize();
     this.setupResizeListener();
   }
 
   ngOnDestroy() {
-    this.clear();
+    this.updateSizeSub$?.unsubscribe();
+
     this.destroy$.next();
+    this.destroy$.complete();
+
+    this.clear();
+    if (this.isViewInitialized) {
+      this.zoomService.removeListeners(this.pdfViewerContainer().nativeElement);
+    }
     this.loadingTask = null;
   }
 
   ngOnChanges(changes: SimpleChanges) {
+    this.syncZoomAndPanInputs(changes);
+
     if (isSSR() || !this.isVisible) {
       return;
     }
@@ -257,6 +290,62 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
     }
   }
 
+  // Synced before the visibility check so the values are already in place
+  // when a hidden viewer becomes visible and renders for the first time.
+  private syncZoomAndPanInputs(changes: SimpleChanges): void {
+    if ('minZoom' in changes) {
+      this.zoomService.minZoom = this.minZoom();
+    }
+    if ('maxZoom' in changes) {
+      this.zoomService.maxZoom = this.maxZoom();
+    }
+    if ('zoom' in changes) {
+      this.zoomService.zoom = this.zoom();
+    }
+    if ('zoom' in changes || 'minZoom' in changes || 'maxZoom' in changes) {
+      this.zoomService.limitZoom();
+    }
+    if ('enablePan' in changes) {
+      this.updatePanListeners();
+    }
+    if ('isWheelZoom' in changes || 'isWheelCtrlZoom' in changes) {
+      this.initZoomListeners();
+    }
+  }
+
+  // Wheel, touch and mouse-move events fire at a high rate, so their
+  // listeners stay outside the Angular zone. The debounced rescale they
+  // cause re-enters it in updateSize.
+  // Both helpers are no-ops until the view exists: viewChild.required throws
+  // when read earlier, which is the case for the first ngOnChanges.
+  private initZoomListeners(): void {
+    if (!this.isViewInitialized) {
+      return;
+    }
+
+    this.ngZone.runOutsideAngular(() => {
+      this.zoomService.initSettings(
+        this.pdfViewerContainer().nativeElement,
+        this.isWheelZoom(),
+        this.isWheelCtrlZoom()
+      );
+    });
+  }
+
+  private updatePanListeners(): void {
+    if (!this.isViewInitialized) {
+      return;
+    }
+
+    if (this.enablePan()) {
+      this.ngZone.runOutsideAngular(() => {
+        this.panService.attach(this.pdfViewerContainer().nativeElement);
+      });
+    } else {
+      this.panService.detach();
+    }
+  }
+
   private handlePageChange(): void {
     const requested = this.page();
     const clamped = this.getValidPageNumber(requested);
@@ -272,40 +361,71 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
   }
 
   public updateSize() {
-    from(this._pdf!.getPage(this.pdfViewer.currentPageNumber))
-      .pipe(takeUntil(this.destroy$))
+    this.updateSizeSub$?.unsubscribe();
+
+    // The page is fetched on every trigger: the user may have scrolled to
+    // another page since the last rescale.
+    this.updateSizeSub$ = this.zoomService.triggerUpdateSize$
+      .pipe(
+        switchMap(() => (this._pdf ? from(this._pdf.getPage(this.pdfViewer.currentPageNumber)) : EMPTY)),
+        takeUntil(this.destroy$)
+      )
       .subscribe({
+        // Wheel and pinch zoom reach this from outside the Angular zone. Back
+        // inside it, so pdf.js events triggered by the rescale (pageChange,
+        // page-rendered, ...) and zoomChange update zone-based hosts too.
         next: (page: PDFPageProxy) => {
-          const rotation = this.rotation() + page.rotate;
-          const viewportWidth =
-            page.getViewport({
-              scale: this.zoom(),
-              rotation
-            }).width * PdfViewerComponent.CSS_UNITS;
-          let scale = this.zoom();
-          let stickToPage = true;
-
-          // Scale the document when it shouldn't be in original size or doesn't fit into the viewport
-          if (
-            !this.originalSize() ||
-            (this.fitToPage() && viewportWidth > this.pdfViewerContainer().nativeElement.clientWidth)
-          ) {
-            const viewPort = page.getViewport({ scale: 1, rotation });
-            scale = this.getScale(viewPort.width, viewPort.height);
-            stickToPage = !this.stickToPage();
-          }
-
-          this.pdfViewer.currentScale = scale;
-          if (stickToPage && page.pageNumber !== this._latestScrolledPage)
-            this.pdfViewer.scrollPageIntoView({
-              pageNumber: page.pageNumber,
-              ignoreDestinationZoom: true
-            });
+          this.ngZone.run(() => this.applySize(page));
         }
       });
   }
 
+  private applySize(page: PDFPageProxy): void {
+    const container = this.pdfViewerContainer().nativeElement;
+    if (this.isOptimizeZoom() || this.isWheelZoom()) {
+      this.zoomService.saveScrollPosition(container);
+    }
+
+    const rotation = this.rotation() + page.rotate;
+    const viewportWidth =
+      page.getViewport({
+        scale: this.zoomService.zoom,
+        rotation
+      }).width * PdfViewerComponent.CSS_UNITS;
+    let scale = this.zoomService.zoom;
+    let stickToPage = true;
+
+    // Scale the document when it shouldn't be in original size or doesn't fit into the viewport
+    if (
+      !this.originalSize() ||
+      (this.fitToPage() && viewportWidth > container.clientWidth)
+    ) {
+      const viewPort = page.getViewport({ scale: 1, rotation });
+      scale = this.getScale(viewPort.width, viewPort.height);
+      stickToPage = !this.stickToPage();
+    }
+
+    this.pdfViewer.currentScale = scale;
+    if (stickToPage && page.pageNumber !== this._latestScrolledPage)
+      this.pdfViewer.scrollPageIntoView({
+        pageNumber: page.pageNumber,
+        ignoreDestinationZoom: true
+      });
+
+    if (this.isOptimizeZoom() || this.isWheelZoom()) {
+      this.zoomService.restoreScrollPosition(container);
+    }
+
+    page.cleanup();
+
+    this.zoomChange.emit(this.zoomService.zoom);
+  }
+
   public clear() {
+    if (this.pageScrollTimeout) {
+      clearTimeout(this.pageScrollTimeout);
+    }
+
     if (this.loadingTask && !this.loadingTask.destroyed) {
       this.loadingTask.destroy();
     }
@@ -421,26 +541,41 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
   }
 
   private getDocumentParams() {
-    const srcType = typeof this.src();
+    const src = this.src();
+
+    // Only set when turned on, and before src is merged in, so options passed
+    // in an [src] object always win.
+    const loadingOptions: { disableStream?: boolean; disableRange?: boolean } = {};
+    if (this.disableStream()) {
+      loadingOptions.disableStream = true;
+    }
+    if (this.disableRange()) {
+      loadingOptions.disableRange = true;
+    }
 
     if (!this.cMapsUrl()) {
-      return this.src();
+      return Object.keys(loadingOptions).length > 0 ? this.addSource(loadingOptions, src) : src;
     }
 
     const params: any = {
       cMapUrl: this.cMapsUrl(),
       cMapPacked: true,
-      enableXfa: true
+      enableXfa: true,
+      ...loadingOptions
     };
     params.isEvalSupported = false; // http://cve.org/CVERecord?id=CVE-2024-4367
 
-    if (srcType === 'string') {
-      params.url = this.src();
-    } else if (srcType === 'object') {
-      if ((this.src() as any).byteLength !== undefined) {
-        params.data = this.src();
+    return this.addSource(params, src);
+  }
+
+  private addSource(params: any, src: string | Uint8Array | PDFSource | undefined) {
+    if (typeof src === 'string') {
+      params.url = src;
+    } else if (typeof src === 'object') {
+      if ((src as any).byteLength !== undefined) {
+        params.data = src;
       } else {
-        Object.assign(params, this.src());
+        Object.assign(params, src);
       }
     }
 
@@ -547,7 +682,7 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
         break;
     }
 
-    return (this.zoom() * ratio) / PdfViewerComponent.CSS_UNITS;
+    return (this.zoomService.zoom * ratio) / PdfViewerComponent.CSS_UNITS;
   }
 
   private resetPdfDocument() {
