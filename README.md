@@ -491,7 +491,7 @@ If set to `false`, the mouse wheel will trigger zooming by default (without requ
 
 **Default**: `false`
 
-When set to true, enables a "hand tool" mode allowing users to click and drag the PDF document to navigate around. The cursor changes to a grabbing hand while panning is active.
+When set to true, enables a "hand tool" mode allowing users to click and drag the PDF document to navigate around. The cursor changes to a grabbing hand while panning is active. Panning starts only with the left mouse button, and links, form fields and other interactive elements in the PDF keep working.
 
 ```html
 [enable-pan]="true"

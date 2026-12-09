@@ -1,5 +1,20 @@
 import { Injectable, OnDestroy } from '@angular/core';
 
+// Elements that keep their own mouse behaviour while pan is on: form fields,
+// links and editable content, including pdf.js annotation layer links and widgets.
+const INTERACTIVE_SELECTOR = [
+  'a',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  '[contenteditable]:not([contenteditable="false"])',
+  '.annotationLayer .linkAnnotation',
+  '.annotationLayer .buttonWidgetAnnotation',
+  '.annotationLayer .choiceWidgetAnnotation',
+  '.annotationLayer .textWidgetAnnotation'
+].join(', ');
+
 @Injectable()
 export class PanService implements OnDestroy {
   enablePan = false;
@@ -51,7 +66,7 @@ export class PanService implements OnDestroy {
   }
 
   startPan(event: MouseEvent, container: HTMLElement): void {
-    if (!this.enablePan) {
+    if (!this.enablePan || event.button !== 0 || this.isInteractiveTarget(event, container)) {
       return;
     }
 
@@ -91,6 +106,18 @@ export class PanService implements OnDestroy {
     const dy = event.clientY - this.mouseStartY;
     container.scrollLeft = this.scrollLeft - dx;
     container.scrollTop = this.scrollTop - dy;
+  }
+
+  // Only matches inside the container, so a host that wraps the viewer in a
+  // link or contenteditable element can still pan.
+  private isInteractiveTarget(event: MouseEvent, container: HTMLElement): boolean {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return false;
+    }
+
+    const interactive = target.closest(INTERACTIVE_SELECTOR);
+    return interactive !== null && interactive !== container && container.contains(interactive);
   }
 
   ngOnDestroy(): void {

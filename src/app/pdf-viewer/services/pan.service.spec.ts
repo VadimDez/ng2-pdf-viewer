@@ -67,6 +67,56 @@ describe(PanService.name, () => {
   });
 
   describe('startPan', () => {
+    it('should not start panning with a button other than the left one', () => {
+      service.enablePan = true;
+      const event = new MouseEvent('mousedown', { button: 2 });
+
+      service.startPan(event, container);
+
+      expect(service['isPanning']).toBeFalse();
+    });
+
+    it('should leave clicks on form fields, links and annotations alone', () => {
+      service.attach(container);
+      container.innerHTML = `
+        <input id="field" />
+        <a id="link" href="#">link</a>
+        <div class="annotationLayer">
+          <section class="linkAnnotation"><span id="annotation-link">x</span></section>
+          <section class="textWidgetAnnotation"><span id="widget">x</span></section>
+        </div>
+        <span id="text">plain text</span>
+      `;
+
+      for (const id of ['field', 'link', 'annotation-link', 'widget']) {
+        const event = new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true });
+        container.querySelector(`#${id}`)!.dispatchEvent(event);
+
+        expect(service['isPanning']).withContext(id).toBeFalse();
+        expect(event.defaultPrevented).withContext(id).toBeFalse();
+      }
+
+      container.querySelector('#text')!.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+
+      expect(service['isPanning']).toBeTrue();
+    });
+
+    it('should still pan when the viewer sits inside a link or editable element', () => {
+      const host = document.createElement('div');
+      host.setAttribute('contenteditable', 'true');
+      document.body.appendChild(host);
+      host.appendChild(container);
+      service.attach(container);
+      container.innerHTML = '<span id="text">plain text</span>';
+
+      container.querySelector('#text')!.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+
+      expect(service['isPanning']).toBeTrue();
+
+      document.body.appendChild(container);
+      document.body.removeChild(host);
+    });
+
     it('should not start panning if enablePan is false', () => {
       service.enablePan = false;
       const event = new MouseEvent('mousedown');
