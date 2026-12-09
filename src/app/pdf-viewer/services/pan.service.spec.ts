@@ -101,20 +101,33 @@ describe(PanService.name, () => {
       expect(service['isPanning']).toBeTrue();
     });
 
-    it('should still pan when the viewer sits inside a link or editable element', () => {
+    it('should still pan when the viewer sits inside an editable element', () => {
       const host = document.createElement('div');
       host.setAttribute('contenteditable', 'true');
       document.body.appendChild(host);
       host.appendChild(container);
+
+      try {
+        service.attach(container);
+        container.innerHTML = '<span id="text">plain text</span>';
+
+        container.querySelector('#text')!.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+
+        expect(service['isPanning']).toBeTrue();
+      } finally {
+        document.body.appendChild(container);
+        host.remove();
+      }
+    });
+
+    it('should still pan when the container itself is editable', () => {
+      container.setAttribute('contenteditable', 'true');
       service.attach(container);
       container.innerHTML = '<span id="text">plain text</span>';
 
       container.querySelector('#text')!.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
 
       expect(service['isPanning']).toBeTrue();
-
-      document.body.appendChild(container);
-      document.body.removeChild(host);
     });
 
     it('should not start panning if enablePan is false', () => {
