@@ -341,57 +341,6 @@ Defines how the Zoom scale is computed when `[original-size]="false"`, by defaul
 [zoom-scale]="'page-width'"
 ```
 
-#### [original-size]
-
-| Property        | Type      | Required   |
-| --------------- | --------- | ---------- |
-| [original-size] | _boolean_ | _Optional_ |
-
-- if set to _true_ - size will be as same as original document
-- if set to _false_ - size will be as same as container block
-
-```
-[original-size]="true"
-```
-
-#### [fit-to-page]
-
-| Property      | Type      | Required   |
-| ------------- | --------- | ---------- |
-| [fit-to-page] | _boolean_ | _Optional_ |
-
-Works in combination with `[original-size]="true"`. You can show your document in original size, and make sure that it's not bigger then container block.
-
-```
-[fit-to-page]="false"
-```
-
-#### [show-all]
-
-| Property   | Type      | Required   |
-| ---------- | --------- | ---------- |
-| [show-all] | _boolean_ | _Optional_ |
-
-Show single or all pages altogether
-
-```
-[show-all]="true"
-```
-
-#### [autoresize]
-
-| Property     | Type      | Required   |
-| ------------ | --------- | ---------- |
-| [autoresize] | _boolean_ | _Optional_ |
-
-Turn on or off auto resize.
-
-**!Important** To make `[autoresize]` work - make sure that `[original-size]="false"` and `pdf-viewer` tag has `max-width` or `display` are set.
-
-```
-[autoresize]="true"
-```
-
 ---
 
 #### [min-zoom]
@@ -499,6 +448,57 @@ When set to true, enables a "hand tool" mode allowing users to click and drag th
 
 ---
 
+#### [original-size]
+
+| Property        | Type      | Required   |
+| --------------- | --------- | ---------- |
+| [original-size] | _boolean_ | _Optional_ |
+
+- if set to _true_ - size will be as same as original document
+- if set to _false_ - size will be as same as container block
+
+```
+[original-size]="true"
+```
+
+#### [fit-to-page]
+
+| Property      | Type      | Required   |
+| ------------- | --------- | ---------- |
+| [fit-to-page] | _boolean_ | _Optional_ |
+
+Works in combination with `[original-size]="true"`. You can show your document in original size, and make sure that it's not bigger then container block.
+
+```
+[fit-to-page]="false"
+```
+
+#### [show-all]
+
+| Property   | Type      | Required   |
+| ---------- | --------- | ---------- |
+| [show-all] | _boolean_ | _Optional_ |
+
+Show single or all pages altogether
+
+```
+[show-all]="true"
+```
+
+#### [autoresize]
+
+| Property     | Type      | Required   |
+| ------------ | --------- | ---------- |
+| [autoresize] | _boolean_ | _Optional_ |
+
+Turn on or off auto resize.
+
+**!Important** To make `[autoresize]` work - make sure that `[original-size]="false"` and `pdf-viewer` tag has `max-width` or `display` are set.
+
+```
+[autoresize]="true"
+```
+
 #### [c-maps-url]
 
 | Property     | Type     | Required |
@@ -514,6 +514,18 @@ Url for non-latin characters source maps.
 Default url is `https://unpkg.com/pdfjs-dist@<version>/cmaps/` where `<version>` matches the bundled `pdfjs-dist` version.
 
 To serve cmaps on your own you need to copy `node_modules/pdfjs-dist/cmaps` to `assets/cmaps`.
+
+### [show-borders]
+
+| Property       | Type      | Required |
+| -------------- | --------- | -------- |
+| [show-borders] | _boolean_ | Optional |
+
+Show page borders
+
+```
+[show-borders]="true"
+```
 
 ---
 
@@ -557,18 +569,6 @@ Disables HTTP range requests for PDF data. When set to true, the entire PDF will
 A `disableRange` value passed in an `[src]` options object takes precedence over this input.
 
 ---
-
-### [show-borders]
-
-| Property       | Type      | Required |
-| -------------- | --------- | -------- |
-| [show-borders] | _boolean_ | Optional |
-
-Show page borders
-
-```
-[show-borders]="true"
-```
 
 #### (after-load-complete)
 
