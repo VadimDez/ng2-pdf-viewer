@@ -82,14 +82,7 @@ function pageTransform(value: unknown): number {
 @Component({
   selector: 'pdf-viewer',
   template: `
-    <div
-      #pdfViewerContainer
-      class="ng2-pdf-viewer-container"
-      (mousedown)="panService.startPan($event, pdfViewerContainer)"
-      (mouseup)="panService.endPan(pdfViewerContainer)"
-      (mouseleave)="panService.endPan(pdfViewerContainer)"
-      (mousemove)="panService.pan($event, pdfViewerContainer)"
-    >
+    <div #pdfViewerContainer class="ng2-pdf-viewer-container">
       <div class="pdfViewer"></div>
     </div>
   `,
@@ -100,7 +93,7 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
   private element = inject<ElementRef<HTMLElement>>(ElementRef);
   private ngZone = inject(NgZone);
   private readonly zoomService = inject(ZoomService);
-  protected readonly panService = inject(PanService);
+  private readonly panService = inject(PanService);
 
   static CSS_UNITS = 96.0 / 72.0;
   static BORDER_WIDTH = 9;
@@ -178,14 +171,14 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
     transform: booleanAttribute
   });
 
-  readonly isWheelZoom = input(true, { transform: booleanAttribute });
-  readonly isWheelCtrlZoom = input(true, { transform: booleanAttribute });
-  readonly isOptimizeZoom = input(true, { transform: booleanAttribute });
-  readonly minZoom = input(0);
-  readonly maxZoom = input(0);
-  readonly enablePan = input(false, { transform: booleanAttribute });
-  readonly disableStream = input(false, { transform: booleanAttribute });
-  readonly disableRange = input(false, { transform: booleanAttribute });
+  readonly isWheelZoom = input(true, { alias: 'wheel-zoom', transform: booleanAttribute });
+  readonly isWheelCtrlZoom = input(true, { alias: 'wheel-ctrl-zoom', transform: booleanAttribute });
+  readonly isOptimizeZoom = input(true, { alias: 'optimize-zoom', transform: booleanAttribute });
+  readonly minZoom = input(0, { alias: 'min-zoom' });
+  readonly maxZoom = input(0, { alias: 'max-zoom' });
+  readonly enablePan = input(false, { alias: 'enable-pan', transform: booleanAttribute });
+  readonly disableStream = input(false, { alias: 'disable-stream', transform: booleanAttribute });
+  readonly disableRange = input(false, { alias: 'disable-range', transform: booleanAttribute });
 
   static getLinkTarget(type: string) {
     switch (type) {
@@ -253,12 +246,8 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
 
   ngAfterViewInit(): void {
     this.isViewInitialized = true;
-    this.zoomService.initSettings(
-      this.pdfViewerContainer().nativeElement,
-      this.isWheelZoom(),
-      this.isWheelCtrlZoom()
-    );
-    this.applyPanCursor();
+    this.initZoomListeners();
+    this.updatePanListeners();
   }
 
   ngOnInit() {
@@ -317,26 +306,44 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
       this.zoomService.limitZoom();
     }
     if ('enablePan' in changes) {
-      this.panService.enablePan = this.enablePan();
-      this.applyPanCursor();
+      this.updatePanListeners();
     }
-    if (this.isViewInitialized && ('isWheelZoom' in changes || 'isWheelCtrlZoom' in changes)) {
+    if ('isWheelZoom' in changes || 'isWheelCtrlZoom' in changes) {
+      this.initZoomListeners();
+    }
+  }
+
+  // Wheel, touch and mouse-move events fire at a high rate, so their
+  // listeners stay outside the Angular zone. The debounced rescale they
+  // cause re-enters it in updateSize.
+  // Both helpers are no-ops until the view exists: viewChild.required throws
+  // when read earlier, which is the case for the first ngOnChanges.
+  private initZoomListeners(): void {
+    if (!this.isViewInitialized) {
+      return;
+    }
+
+    this.ngZone.runOutsideAngular(() => {
       this.zoomService.initSettings(
         this.pdfViewerContainer().nativeElement,
         this.isWheelZoom(),
         this.isWheelCtrlZoom()
       );
-    }
+    });
   }
 
-  private applyPanCursor(): void {
-    // viewChild.required throws when read before the view is created,
-    // which is the case for the first ngOnChanges.
+  private updatePanListeners(): void {
     if (!this.isViewInitialized) {
       return;
     }
 
-    this.pdfViewerContainer().nativeElement.style.cursor = this.enablePan() ? 'grab' : 'default';
+    if (this.enablePan()) {
+      this.ngZone.runOutsideAngular(() => {
+        this.panService.attach(this.pdfViewerContainer().nativeElement);
+      });
+    } else {
+      this.panService.detach();
+    }
   }
 
   private handlePageChange(): void {
@@ -362,47 +369,54 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
     ])
       .pipe(takeUntil(this.destroy$))
       .subscribe({
+        // Wheel and pinch zoom reach this from outside the Angular zone. Back
+        // inside it, so pdf.js events triggered by the rescale (pageChange,
+        // page-rendered, ...) and zoomChange update zone-based hosts too.
         next: ([page]: [PDFPageProxy, void]) => {
-          const container = this.pdfViewerContainer().nativeElement;
-          if (this.isOptimizeZoom() || this.isWheelZoom()) {
-            this.zoomService.saveScrollPosition(container);
-          }
-
-          const rotation = this.rotation() + page.rotate;
-          const viewportWidth =
-            page.getViewport({
-              scale: this.zoomService.zoom,
-              rotation
-            }).width * PdfViewerComponent.CSS_UNITS;
-          let scale = this.zoomService.zoom;
-          let stickToPage = true;
-
-          // Scale the document when it shouldn't be in original size or doesn't fit into the viewport
-          if (
-            !this.originalSize() ||
-            (this.fitToPage() && viewportWidth > container.clientWidth)
-          ) {
-            const viewPort = page.getViewport({ scale: 1, rotation });
-            scale = this.getScale(viewPort.width, viewPort.height);
-            stickToPage = !this.stickToPage();
-          }
-
-          this.pdfViewer.currentScale = scale;
-          if (stickToPage && page.pageNumber !== this._latestScrolledPage)
-            this.pdfViewer.scrollPageIntoView({
-              pageNumber: page.pageNumber,
-              ignoreDestinationZoom: true
-            });
-
-          if (this.isOptimizeZoom() || this.isWheelZoom()) {
-            this.zoomService.restoreScrollPosition(container);
-          }
-
-          page.cleanup();
-
-          this.zoomChange.emit(this.zoomService.zoom);
+          this.ngZone.run(() => this.applySize(page));
         }
       });
+  }
+
+  private applySize(page: PDFPageProxy): void {
+    const container = this.pdfViewerContainer().nativeElement;
+    if (this.isOptimizeZoom() || this.isWheelZoom()) {
+      this.zoomService.saveScrollPosition(container);
+    }
+
+    const rotation = this.rotation() + page.rotate;
+    const viewportWidth =
+      page.getViewport({
+        scale: this.zoomService.zoom,
+        rotation
+      }).width * PdfViewerComponent.CSS_UNITS;
+    let scale = this.zoomService.zoom;
+    let stickToPage = true;
+
+    // Scale the document when it shouldn't be in original size or doesn't fit into the viewport
+    if (
+      !this.originalSize() ||
+      (this.fitToPage() && viewportWidth > container.clientWidth)
+    ) {
+      const viewPort = page.getViewport({ scale: 1, rotation });
+      scale = this.getScale(viewPort.width, viewPort.height);
+      stickToPage = !this.stickToPage();
+    }
+
+    this.pdfViewer.currentScale = scale;
+    if (stickToPage && page.pageNumber !== this._latestScrolledPage)
+      this.pdfViewer.scrollPageIntoView({
+        pageNumber: page.pageNumber,
+        ignoreDestinationZoom: true
+      });
+
+    if (this.isOptimizeZoom() || this.isWheelZoom()) {
+      this.zoomService.restoreScrollPosition(container);
+    }
+
+    page.cleanup();
+
+    this.zoomChange.emit(this.zoomService.zoom);
   }
 
   public clear() {

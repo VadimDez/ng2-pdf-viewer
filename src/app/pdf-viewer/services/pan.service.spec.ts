@@ -27,6 +27,45 @@ describe(PanService.name, () => {
     expect(service).toBeDefined();
   });
 
+  describe('attach', () => {
+    it('should enable pan, show the grab cursor and pan on mouse drag', () => {
+      service.attach(container);
+
+      expect(service.enablePan).toBeTrue();
+      expect(container.style.cursor).toBe('grab');
+
+      container.scrollLeft = 100;
+      container.scrollTop = 100;
+      container.dispatchEvent(new MouseEvent('mousedown', { clientX: 50, clientY: 50 }));
+      container.dispatchEvent(new MouseEvent('mousemove', { clientX: 30, clientY: 20 }));
+      container.dispatchEvent(new MouseEvent('mouseup'));
+
+      expect(container.scrollLeft).toBe(120);
+      expect(container.scrollTop).toBe(130);
+      expect(container.style.cursor).toBe('grab');
+    });
+  });
+
+  describe('detach', () => {
+    it('should remove the listeners and reset the cursor', () => {
+      service.attach(container);
+      service.detach();
+
+      expect(service.enablePan).toBeFalse();
+      expect(container.style.cursor).toBe('');
+
+      container.scrollLeft = 100;
+      container.dispatchEvent(new MouseEvent('mousedown', { clientX: 50, clientY: 50 }));
+      container.dispatchEvent(new MouseEvent('mousemove', { clientX: 30, clientY: 50 }));
+
+      expect(container.scrollLeft).toBe(100);
+    });
+
+    it('should be safe to call without a container', () => {
+      expect(() => service.detach()).not.toThrow();
+    });
+  });
+
   describe('startPan', () => {
     it('should not start panning if enablePan is false', () => {
       service.enablePan = false;

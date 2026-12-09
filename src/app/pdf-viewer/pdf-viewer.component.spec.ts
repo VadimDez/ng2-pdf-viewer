@@ -45,6 +45,42 @@ describe(PdfViewerComponent.name, () => {
     expect(pdfViewer).toBeTruthy();
   });
 
+  describe('zoom and pan listeners', () => {
+    it('should attach pan only while enable-pan is on', async () => {
+      const panService = (pdfViewer as any).panService;
+      spyOn(panService, 'attach').and.callThrough();
+      spyOn(panService, 'detach').and.callThrough();
+
+      pdfViewerFixture.componentRef.setInput('enable-pan', true);
+      await pdfViewerFixture.whenStable();
+
+      expect(panService.attach).toHaveBeenCalledTimes(1);
+
+      pdfViewerFixture.componentRef.setInput('enable-pan', false);
+      await pdfViewerFixture.whenStable();
+
+      expect(panService.detach).toHaveBeenCalled();
+      expect(panService.enablePan).toBeFalse();
+    });
+
+    it('should re-register wheel listeners when wheel-zoom or wheel-ctrl-zoom change', async () => {
+      const zoomService = (pdfViewer as any).zoomService;
+      await pdfViewerFixture.whenStable();
+      const initSettings = spyOn(zoomService, 'initSettings');
+      const container = (pdfViewer as any).pdfViewerContainer().nativeElement;
+
+      pdfViewerFixture.componentRef.setInput('wheel-zoom', false);
+      await pdfViewerFixture.whenStable();
+
+      expect(initSettings).toHaveBeenCalledWith(container, false, true);
+
+      pdfViewerFixture.componentRef.setInput('wheel-ctrl-zoom', false);
+      await pdfViewerFixture.whenStable();
+
+      expect(initSettings).toHaveBeenCalledWith(container, false, false);
+    });
+  });
+
   describe('getValidPageNumber', () => {
     it('should return page if between first and last pages', () => {
       setPdf(10);

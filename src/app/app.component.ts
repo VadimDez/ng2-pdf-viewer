@@ -51,8 +51,6 @@ export class AppComponent implements OnInit {
   isLoaded = signal(false);
   stickToPage = signal(false);
   showAll = signal(true);
-  disableStream = signal(false);
-  disableRange = signal(false);
   autoresize = signal(true);
   fitToPage = signal(false);
   outline = signal<any[]>([]);

@@ -163,20 +163,20 @@ No additional configuration is required on the library side.
 - [[rotation]](#rotation)
 - [[(zoom)]](#zoom)
 - [[zoom-scale]](#zoom-scale)
-- [[minZoom]](#minzoom)
-- [[maxZoom]](#maxzoom)
-- [[isOptimizeZoom]](#isoptimizezoom)
-- [[isWheelZoom]](#iswheelzoom)
-- [[isWheelCtrlZoom]](#iswheelctrlzoom)
-- [[enablePan]](#enablepan)
+- [[min-zoom]](#min-zoom)
+- [[max-zoom]](#max-zoom)
+- [[optimize-zoom]](#optimize-zoom)
+- [[wheel-zoom]](#wheel-zoom)
+- [[wheel-ctrl-zoom]](#wheel-ctrl-zoom)
+- [[enable-pan]](#enable-pan)
 - [[original-size]](#original-size)
 - [[fit-to-page]](#fit-to-page)
 - [[show-all]](#show-all)
 - [[autoresize]](#autoresize)
 - [[c-maps-url]](#c-maps-url)
 - [[show-borders]](#show-borders)
-- [[disableStream]](#disablestream)
-- [[disableRange]](#disablerange)
+- [[disable-stream]](#disable-stream)
+- [[disable-range]](#disable-range)
 - [(after-load-complete)](#after-load-complete)
 - [(page-rendered)](#page-rendered)
 - [(pages-initialized)](#pages-initialized)
@@ -394,11 +394,11 @@ Turn on or off auto resize.
 
 ---
 
-#### [minZoom]
+#### [min-zoom]
 
-| Property  | Type     | Required |
-| --------- | -------- | -------- |
-| `minZoom` | _number_ | Optional |
+| Property   | Type     | Required |
+| ---------- | -------- | -------- |
+| [min-zoom] | _number_ | Optional |
 
 **Default**: `0`, that means no min value.
 
@@ -407,16 +407,16 @@ Define a min value for the zoom.
 **Example:**
 
 ```html
-[minZoom]="0.1"
+[min-zoom]="0.1"
 ```
 
 ---
 
-#### [maxZoom]
+#### [max-zoom]
 
-| Property  | Type     | Required |
-| --------- | -------- | -------- |
-| `maxZoom` | _number_ | Optional |
+| Property   | Type     | Required |
+| ---------- | -------- | -------- |
+| [max-zoom] | _number_ | Optional |
 
 **Default**: `0`, that means no max value.
 
@@ -425,52 +425,52 @@ Define a max value for the zoom.
 **Example:**
 
 ```html
-[maxZoom]="10"
+[max-zoom]="10"
 ```
 
 ---
 
-#### [isOptimizeZoom]
+#### [optimize-zoom]
 
-| Property         | Type      | Required |
-| ---------------- | --------- | -------- |
-| `isOptimizeZoom` | _boolean_ | Optional |
+| Property        | Type      | Required |
+| --------------- | --------- | -------- |
+| [optimize-zoom] | _boolean_ | Optional |
 
 **Default**: `true`
 
 Improves the zooming experience by maintaining the user's viewport position. It calculates and adjusts the scroll position before and after the zoom to prevent unexpected jumps.
 
-> Note: This option is always enabled if `[isWheelZoom]` is set to `true`.
+> Note: This option is always enabled if `[wheel-zoom]` is set to `true`.
 
 **Example:**
 
 ```html
-[isOptimizeZoom]="true"
+[optimize-zoom]="true"
 ```
 
 ---
 
-#### [isWheelZoom]
+#### [wheel-zoom]
 
-| Property      | Type      | Required |
-| ------------- | --------- | -------- |
-| `isWheelZoom` | _boolean_ | Optional |
+| Property     | Type      | Required |
+| ------------ | --------- | -------- |
+| [wheel-zoom] | _boolean_ | Optional |
 
 **Default**: `true`
 
-Enables zooming with the mouse wheel. You can control whether zooming requires the `Ctrl` key using `[isWheelCtrlZoom]`.
+Enables zooming with the mouse wheel. You can control whether zooming requires the `Ctrl` key using `[wheel-ctrl-zoom]`.
 
 ```html
-[isWheelZoom]="true"
+[wheel-zoom]="true"
 ```
 
 ---
 
-#### [isWheelCtrlZoom]
+#### [wheel-ctrl-zoom]
 
 | Property          | Type      | Required |
 | ----------------- | --------- | -------- |
-| `isWheelCtrlZoom` | _boolean_ | Optional |
+| [wheel-ctrl-zoom] | _boolean_ | Optional |
 
 **Default**: `true`
 
@@ -478,23 +478,23 @@ Allows zooming with the mouse wheel only when the `Ctrl` key is pressed.
 If set to `false`, the mouse wheel will trigger zooming by default (without requiring `Ctrl`), replacing the typical scroll behavior.
 
 ```html
-[isWheelCtrlZoom]="true"
+[wheel-ctrl-zoom]="true"
 ```
 
 ---
 
-#### [enablePan]
+#### [enable-pan]
 
-| Property    | Type      | Required |
-| ----------- | --------- | -------- |
-| `enablePan` | _boolean_ | Optional |
+| Property     | Type      | Required |
+| ------------ | --------- | -------- |
+| [enable-pan] | _boolean_ | Optional |
 
 **Default**: `false`
 
 When set to true, enables a "hand tool" mode allowing users to click and drag the PDF document to navigate around. The cursor changes to a grabbing hand while panning is active.
 
 ```html
-[enablePan]="true"
+[enable-pan]="true"
 ```
 
 ---
@@ -517,38 +517,37 @@ To serve cmaps on your own you need to copy `node_modules/pdfjs-dist/cmaps` to `
 
 ---
 
-#### [disableStream]
+#### [disable-stream]
 
-| Property        | Type      | Required |
-| --------------- | --------- | -------- |
-| `disableStream` | _boolean_ | Optional |
+| Property         | Type      | Required |
+| ---------------- | --------- | -------- |
+| [disable-stream] | _boolean_ | Optional |
 
 **Default**: `false`
 
 ```html
-[disableStream]="false"
+[disable-stream]="false"
 ```
 
-Disables streaming of PDF data. When set to `true`, the entire PDF will be loaded before rendering begins instead of streaming chunks progressively.
+Disables streaming of PDF data. To load the entire PDF before rendering begins, use `[disable-range]` instead.
 
 This is useful when:
 
 - Loading PDFs from servers that don't properly support streaming
-- You want to ensure the complete PDF is loaded before display
 - Working with small PDFs where progressive loading isn't necessary
 
 ---
 
-#### [disableRange]
+#### [disable-range]
 
-| Property       | Type      | Required |
-| -------------- | --------- | -------- |
-| `disableRange` | _boolean_ | Optional |
+| Property        | Type      | Required |
+| --------------- | --------- | -------- |
+| [disable-range] | _boolean_ | Optional |
 
 **Default**: `false`
 
 ```html
-[disableRange]="false"
+[disable-range]="false"
 ```
 
 Disables HTTP range requests for PDF data. When set to true, the entire PDF will be fetched in a single request instead of requesting it in chunks.

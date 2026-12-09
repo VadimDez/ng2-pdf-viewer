@@ -79,18 +79,6 @@
       </mat-slide-toggle>
     </div>
 
-    <!-- <div class="mb">
-      <mat-slide-toggle [ngModel]="disableStream()" (ngModelChange)="disableStream.set($event)">
-        Disable stream
-      </mat-slide-toggle>
-    </div>
-
-    <div class="mb">
-      <mat-slide-toggle [ngModel]="disableRange()" (ngModelChange)="disableRange.set($event)">
-        Disable range
-      </mat-slide-toggle>
-    </div> -->
-
     @if (!originalSize()) {
       <mat-form-field class="full-width">
         <mat-label>Select an option</mat-label>
@@ -268,9 +256,9 @@
         (page-rendered)="pageRendered($event)"
         (pages-initialized)="pageInitialized($event)"
         [show-borders]="false"
-        [minZoom]="minZoom()"
-        [maxZoom]="maxZoom()"
-        [enablePan]="enablePan()"
+        [min-zoom]="minZoom()"
+        [max-zoom]="maxZoom()"
+        [enable-pan]="enablePan()"
        />
     </mat-drawer-content>
   </mat-drawer-container>
