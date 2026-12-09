@@ -1,7 +1,21 @@
 /**
  * Created by vadimdez on 21/06/16.
  */
-import { Component, ElementRef, OnChanges, SimpleChanges, OnInit, OnDestroy, AfterViewChecked, NgZone, inject, output, viewChild, input, booleanAttribute } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnChanges,
+  SimpleChanges,
+  OnInit,
+  OnDestroy,
+  AfterViewChecked,
+  NgZone,
+  inject,
+  output,
+  viewChild,
+  input,
+  booleanAttribute
+} from '@angular/core';
 import { from, fromEvent, Subject } from 'rxjs';
 import { debounceTime, filter, takeUntil } from 'rxjs/operators';
 import * as PDFJS from 'pdfjs-dist';
@@ -21,7 +35,6 @@ import type {
 } from './typings';
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
 
-
 // @ts-expect-error This does not exist outside of polyfill which this is doing
 if (typeof Promise.withResolvers === 'undefined' && window) {
   // @ts-expect-error This does not exist outside of polyfill which this is doing
@@ -35,7 +48,6 @@ if (typeof Promise.withResolvers === 'undefined' && window) {
     return { promise, resolve, reject };
   };
 }
-
 
 export enum RenderTextMode {
   DISABLED,
@@ -73,8 +85,7 @@ function pageTransform(value: unknown): number {
   `,
   styleUrls: ['./pdf-viewer.component.scss']
 })
-export class PdfViewerComponent
-  implements OnChanges, OnInit, OnDestroy, AfterViewChecked {
+export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterViewChecked {
   private element = inject<ElementRef<HTMLElement>>(ElementRef);
   private ngZone = inject(NgZone);
 
@@ -93,13 +104,9 @@ export class PdfViewerComponent
   private isVisible = false;
 
   private static readonly DEFAULT_C_MAPS_URL =
-    typeof PDFJS !== 'undefined'
-      ? `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/cmaps/`
-      : undefined;
+    typeof PDFJS !== 'undefined' ? `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/cmaps/` : undefined;
   private _imageResourcesPath =
-    typeof PDFJS !== 'undefined'
-      ? `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/web/images/`
-      : undefined;
+    typeof PDFJS !== 'undefined' ? `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/web/images/` : undefined;
   private _pdf: PDFDocumentProxy | undefined;
   private lastLoaded!: string | Uint8Array | PDFSource | null;
   private _latestScrolledPage!: number;
@@ -109,18 +116,28 @@ export class PdfViewerComponent
   private loadingTask?: PDFDocumentLoadingTask | null;
   private destroy$ = new Subject<void>();
 
-  readonly afterLoadComplete = output<PDFDocumentProxy>({ alias: 'after-load-complete' });
+  readonly afterLoadComplete = output<PDFDocumentProxy>({
+    alias: 'after-load-complete'
+  });
   readonly pageRendered = output<CustomEvent>({ alias: 'page-rendered' });
-  readonly pageInitialized = output<CustomEvent>({ alias: 'pages-initialized' });
-  readonly textLayerRendered = output<CustomEvent>({ alias: 'text-layer-rendered' });
+  readonly pageInitialized = output<CustomEvent>({
+    alias: 'pages-initialized'
+  });
+  readonly textLayerRendered = output<CustomEvent>({
+    alias: 'text-layer-rendered'
+  });
   readonly onError = output<any>({ alias: 'error' });
   readonly onProgress = output<PDFProgressData>({ alias: 'on-progress' });
   readonly pageChange = output<number>();
   readonly src = input<string | Uint8Array | PDFSource>();
   readonly page = input(1, { alias: 'page', transform: pageTransform });
-  readonly cMapsUrl = input(PdfViewerComponent.DEFAULT_C_MAPS_URL, { alias: 'c-maps-url' });
+  readonly cMapsUrl = input(PdfViewerComponent.DEFAULT_C_MAPS_URL, {
+    alias: 'c-maps-url'
+  });
   readonly renderText = input(true, { alias: 'render-text' });
-  readonly renderTextMode = input(RenderTextMode.ENABLED, { alias: 'render-text-mode' });
+  readonly renderTextMode = input(RenderTextMode.ENABLED, {
+    alias: 'render-text-mode'
+  });
   readonly originalSize = input(true, { alias: 'original-size' });
   readonly showAll = input(true, { alias: 'show-all' });
   readonly stickToPage = input(false, { alias: 'stick-to-page' });
@@ -128,11 +145,22 @@ export class PdfViewerComponent
 
   readonly zoom = input(1, { alias: 'zoom', transform: validZoom });
   readonly rotation = input(0, { alias: 'rotation', transform: validRotation });
-  readonly externalLinkTarget = input('blank', { alias: 'external-link-target' });
+  readonly externalLinkTarget = input('blank', {
+    alias: 'external-link-target'
+  });
 
-  readonly autoresize = input(true, { alias: 'autoresize', transform: booleanAttribute });
-  readonly fitToPage = input(false, { alias: 'fit-to-page', transform: booleanAttribute });
-  readonly showBorders = input(false, { alias: 'show-borders', transform: booleanAttribute });
+  readonly autoresize = input(true, {
+    alias: 'autoresize',
+    transform: booleanAttribute
+  });
+  readonly fitToPage = input(false, {
+    alias: 'fit-to-page',
+    transform: booleanAttribute
+  });
+  readonly showBorders = input(false, {
+    alias: 'show-borders',
+    transform: booleanAttribute
+  });
 
   static getLinkTarget(type: string) {
     switch (type) {
@@ -170,8 +198,7 @@ export class PdfViewerComponent
     ) {
       pdfWorkerSrc = (window as any).pdfWorkerSrc;
     } else {
-      pdfWorkerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfJsVersion
-        }/legacy/build/pdf.worker.min.mjs`;
+      pdfWorkerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfJsVersion}/legacy/build/pdf.worker.min.mjs`;
     }
 
     assign(GlobalWorkerOptions, 'workerSrc', pdfWorkerSrc);
@@ -245,11 +272,7 @@ export class PdfViewerComponent
   }
 
   public updateSize() {
-    from(
-      this._pdf!.getPage(
-        this.pdfViewer.currentPageNumber
-      )
-    )
+    from(this._pdf!.getPage(this.pdfViewer.currentPageNumber))
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (page: PDFPageProxy) => {
@@ -265,8 +288,7 @@ export class PdfViewerComponent
           // Scale the document when it shouldn't be in original size or doesn't fit into the viewport
           if (
             !this.originalSize() ||
-            (this.fitToPage() &&
-              viewportWidth > this.pdfViewerContainer().nativeElement.clientWidth)
+            (this.fitToPage() && viewportWidth > this.pdfViewerContainer().nativeElement.clientWidth)
           ) {
             const viewPort = page.getViewport({ scale: 1, rotation });
             scale = this.getScale(viewPort.width, viewPort.height);
@@ -275,7 +297,10 @@ export class PdfViewerComponent
 
           this.pdfViewer.currentScale = scale;
           if (stickToPage && page.pageNumber !== this._latestScrolledPage)
-            this.pdfViewer.scrollPageIntoView({ pageNumber: page.pageNumber, ignoreDestinationZoom: true })
+            this.pdfViewer.scrollPageIntoView({
+              pageNumber: page.pageNumber,
+              ignoreDestinationZoom: true
+            });
         }
       });
   }
@@ -348,7 +373,7 @@ export class PdfViewerComponent
     });
     this.pdfFindController = new PDFJSViewer.PDFFindController({
       eventBus: this.eventBus,
-      linkService: this.pdfLinkService,
+      linkService: this.pdfLinkService
     });
   }
 
@@ -358,13 +383,11 @@ export class PdfViewerComponent
       container: this.element.nativeElement.querySelector('div')!,
       removePageBorders: !this.showBorders(),
       linkService: this.pdfLinkService,
-      textLayerMode: this.renderText()
-        ? this.renderTextMode()
-        : RenderTextMode.DISABLED,
+      textLayerMode: this.renderText() ? this.renderTextMode() : RenderTextMode.DISABLED,
       findController: this.pdfFindController,
       l10n: new PDFJSViewer.GenericL10n('en'),
       imageResourcesPath: this._imageResourcesPath,
-      annotationEditorMode: PDFJS.AnnotationEditorType.DISABLE,
+      annotationEditorMode: PDFJS.AnnotationEditorType.DISABLE
     };
   }
 
@@ -407,7 +430,7 @@ export class PdfViewerComponent
     const params: any = {
       cMapUrl: this.cMapsUrl(),
       cMapPacked: true,
-      enableXfa: true,
+      enableXfa: true
     };
     params.isEvalSupported = false; // http://cve.org/CVERecord?id=CVE-2024-4367
 
@@ -477,14 +500,9 @@ export class PdfViewerComponent
       this.pageChange.emit(clamped);
     }
 
-    if (
-      this.rotation() !== 0 ||
-      this.pdfViewer.pagesRotation !== this.rotation()
-    ) {
+    if (this.rotation() !== 0 || this.pdfViewer.pagesRotation !== this.rotation()) {
       // wait until at least the first page is available.
-      this.pdfViewer.firstPagePromise?.then(
-        () => (this.pdfViewer.pagesRotation = this.rotation())
-      );
+      this.pdfViewer.firstPagePromise?.then(() => (this.pdfViewer.pagesRotation = this.rotation()));
     }
 
     if (this.stickToPage()) {
@@ -500,7 +518,7 @@ export class PdfViewerComponent
       const sub = this.pageInitialized.subscribe(() => {
         this.updateSize();
         sub.unsubscribe();
-      })
+      });
     } else {
       this.updateSize();
     }
@@ -511,22 +529,14 @@ export class PdfViewerComponent
     const pdfContainerWidth = this.pdfViewerContainer().nativeElement.clientWidth - borderSize;
     const pdfContainerHeight = this.pdfViewerContainer().nativeElement.clientHeight - borderSize;
 
-    if (
-      pdfContainerHeight === 0 ||
-      viewportHeight === 0 ||
-      pdfContainerWidth === 0 ||
-      viewportWidth === 0
-    ) {
+    if (pdfContainerHeight === 0 || viewportHeight === 0 || pdfContainerWidth === 0 || viewportWidth === 0) {
       return 1;
     }
 
     let ratio = 1;
     switch (this.zoomScale()) {
       case 'page-fit':
-        ratio = Math.min(
-          pdfContainerHeight / viewportHeight,
-          pdfContainerWidth / viewportWidth
-        );
+        ratio = Math.min(pdfContainerHeight / viewportHeight, pdfContainerWidth / viewportWidth);
         break;
       case 'page-height':
         ratio = pdfContainerHeight / viewportHeight;
