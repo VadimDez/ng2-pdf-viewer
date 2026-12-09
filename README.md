@@ -589,7 +589,7 @@ above, except that you can append the specific version of pdfjs required and ove
 custom path _just for that version_. This way setting the global window var won't conflict.
 
 ```typescript
-(window as any)['pdfWorkerSrc5.6.205'] = '/pdf.worker.mjs';
+(window as any)['pdfWorkerSrc6.5.438'] = '/pdf.worker.mjs';
 ```
 
 ## Search in the PDF
