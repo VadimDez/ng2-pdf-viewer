@@ -1,5 +1,9 @@
 # Changelog
 
+## 11.1.0 - 09.12.2026
+
+- [[#1235](https://github.com/VadimDez/ng2-pdf-viewer/pull/1235)] - fix: support pdfjs-dist 6.x and resolve GHSA-hq66-cqwq-w95j
+
 ## 11.0.0 - 03.12.2026
 
 - [[#1228](https://github.com/VadimDez/ng2-pdf-viewer/pull/1228)] - Upgrade to Angular 21, standalone components, signals API, zoneless support, and pdfjs-dist 5

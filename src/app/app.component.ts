@@ -2,12 +2,7 @@
  * Created by vadimdez on 21/06/16.
  */
 import { Component, HostListener, OnInit, signal, viewChild } from '@angular/core';
-import {
-  PDFDocumentProxy,
-  PDFProgressData,
-  PDFSource,
-  ZoomScale
-} from './pdf-viewer/typings';
+import { PDFDocumentProxy, PDFProgressData, PDFSource, ZoomScale } from './pdf-viewer/typings';
 
 import { PdfViewerComponent } from './pdf-viewer/pdf-viewer.component';
 import { FormsModule } from '@angular/forms';
@@ -101,15 +96,15 @@ export class AppComponent implements OnInit {
   }
 
   incrementPage(amount: number) {
-    this.page.update(p => p + amount);
+    this.page.update((p) => p + amount);
   }
 
   incrementZoom(amount: number) {
-    this.zoom.update(z => z + amount);
+    this.zoom.update((z) => z + amount);
   }
 
   rotate(angle: number) {
-    this.rotation.update(r => r + angle);
+    this.rotation.update((r) => r + angle);
   }
 
   /**
@@ -157,9 +152,7 @@ export class AppComponent implements OnInit {
     this.error.set(error);
 
     if (error.name === 'PasswordException') {
-      const password = prompt(
-        'This document is password protected. Enter the password:'
-      );
+      const password = prompt('This document is password protected. Enter the password:');
 
       if (password) {
         this.error.set(null);
@@ -254,7 +247,7 @@ export class AppComponent implements OnInit {
       query: this.pdfQuery(),
       highlightAll: true,
       caseSensitive: false,
-      phraseSearch: true,
+      phraseSearch: true
     });
   }
 
