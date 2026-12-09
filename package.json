@@ -1,6 +1,6 @@
 {
   "name": "ng2-pdf-viewer",
-  "version": "11.0.0",
+  "version": "11.1.0",
   "description": "Angular 17+ standalone component for rendering PDF",
   "license": "MIT",
   "scripts": {
