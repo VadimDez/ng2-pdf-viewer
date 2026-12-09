@@ -109,8 +109,9 @@ export class ZoomService implements OnDestroy {
   };
 
   private onTouchEnd = (event: TouchEvent): void => {
-    if (event.touches.length < 2) {
-      event.preventDefault(); // prevent scroll or native zoom
+    if (this.isPinching && event.touches.length < 2) {
+      // Only after a pinch: on a plain tap this would suppress the click on links and form fields.
+      event.preventDefault();
 
       this.isPinching = false;
       this.lastDistance = 0;

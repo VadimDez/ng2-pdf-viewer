@@ -1,47 +1,28 @@
 /**
  * Created by vadimdez on 21/06/16.
  */
-import {
-  AfterViewChecked,
-  AfterViewInit,
-  Component,
-  ElementRef,
-  EventEmitter,
-  inject,
-  Input,
-  NgZone,
-  OnChanges,
-  OnDestroy,
-  OnInit,
-  Output,
-  SimpleChanges,
-  ViewChild,
-} from '@angular/core';
-import * as PDFJS from 'pdfjs-dist';
-import * as PDFJSViewer from 'pdfjs-dist/web/pdf_viewer.mjs';
+import { Component, ElementRef, OnChanges, SimpleChanges, OnInit, OnDestroy, AfterViewChecked, AfterViewInit, NgZone, inject, output, viewChild, input, booleanAttribute } from '@angular/core';
 import { combineLatest, from, fromEvent, Subject, Subscription } from 'rxjs';
 import { debounceTime, filter, takeUntil } from 'rxjs/operators';
+import * as PDFJS from 'pdfjs-dist';
+import * as PDFJSViewer from 'pdfjs-dist/web/pdf_viewer.mjs';
 
 import { createEventBus } from '../utils/event-bus-utils';
 import { assign, isSSR } from '../utils/helpers';
-
-import { getDocument, GlobalWorkerOptions, VerbosityLevel } from 'pdfjs-dist';
-import { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api';
 import { PanService } from './services/pan.service';
 import { ZoomService } from './services/zoom.service';
+
 import type {
-  PDFDocumentLoadingTask,
-  PDFDocumentProxy,
+  PDFSource,
   PDFPageProxy,
   PDFProgressData,
-  PDFSource,
+  PDFDocumentProxy,
+  PDFDocumentLoadingTask,
   PDFViewerOptions,
-  ZoomScale,
+  ZoomScale
 } from './typings';
+import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
 
-if (!isSSR()) {
-  assign(PDFJS, 'verbosity', VerbosityLevel.INFOS);
-}
 
 // @ts-expect-error This does not exist outside of polyfill which this is doing
 if (typeof Promise.withResolvers === 'undefined' && window) {
@@ -57,10 +38,32 @@ if (typeof Promise.withResolvers === 'undefined' && window) {
   };
 }
 
-export const enum RenderTextMode {
+
+export enum RenderTextMode {
   DISABLED,
   ENABLED,
-  ENHANCED,
+  ENHANCED
+}
+
+function validRotation(value: number): number {
+  if (typeof value !== 'number' || value % 90 !== 0) {
+    console.warn('Invalid pages rotation angle.');
+    return 0;
+  }
+  return value;
+}
+
+function validZoom(value: number): number {
+  if (typeof value !== 'number' || value <= 0) {
+    console.warn('Invalid zoom value; must be a positive number.');
+    return 1;
+  }
+  return value;
+}
+
+function pageTransform(value: unknown): number {
+  const n = parseInt(value as string, 10);
+  return Number.isFinite(n) && n > 0 ? n : 1;
 }
 
 @Component({
@@ -78,46 +81,38 @@ export const enum RenderTextMode {
     </div>
   `,
   styleUrls: ['./pdf-viewer.component.scss'],
-  providers: [ZoomService, PanService],
+  providers: [ZoomService, PanService]
 })
 export class PdfViewerComponent
-  implements OnChanges, OnInit, OnDestroy, AfterViewChecked, AfterViewInit
-{
+  implements OnChanges, OnInit, OnDestroy, AfterViewChecked, AfterViewInit {
+  private element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private ngZone = inject(NgZone);
+  private readonly zoomService = inject(ZoomService);
+  protected readonly panService = inject(PanService);
+
   static CSS_UNITS = 96.0 / 72.0;
   static BORDER_WIDTH = 9;
 
-  @ViewChild('pdfViewerContainer')
-  pdfViewerContainer!: ElementRef<HTMLDivElement>;
+  private _page = 1;
 
-  eventBus!: PDFJSViewer.EventBus;
-  pdfLinkService!: PDFJSViewer.PDFLinkService;
-  pdfFindController!: PDFJSViewer.PDFFindController;
-  pdfViewer!: PDFJSViewer.PDFViewer | PDFJSViewer.PDFSinglePageViewer;
+  readonly pdfViewerContainer = viewChild.required<ElementRef<HTMLDivElement>>('pdfViewerContainer');
+
+  public eventBus!: PDFJSViewer.EventBus;
+  public pdfLinkService!: PDFJSViewer.PDFLinkService;
+  public pdfFindController!: PDFJSViewer.PDFFindController;
+  public pdfViewer!: PDFJSViewer.PDFViewer | PDFJSViewer.PDFSinglePageViewer;
 
   private isVisible = false;
 
-  private _cMapsUrl =
+  private static readonly DEFAULT_C_MAPS_URL =
     typeof PDFJS !== 'undefined'
       ? `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/cmaps/`
-      : null;
+      : undefined;
   private _imageResourcesPath =
     typeof PDFJS !== 'undefined'
       ? `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/web/images/`
       : undefined;
-  private _renderText = true;
-  private _renderTextMode: RenderTextMode = RenderTextMode.ENABLED;
-  private _stickToPage = false;
-  private _originalSize = true;
   private _pdf: PDFDocumentProxy | undefined;
-  private _page = 1;
-
-  private _zoomScale: ZoomScale = 'page-width';
-  private _rotation = 0;
-  private _showAll = true;
-  private _canAutoResize = true;
-  private _fitToPage = false;
-  private _externalLinkTarget = 'blank';
-  private _showBorders = false;
   private lastLoaded!: string | Uint8Array | PDFSource | null;
   private _latestScrolledPage!: number;
 
@@ -126,137 +121,42 @@ export class PdfViewerComponent
   private loadingTask?: PDFDocumentLoadingTask | null;
   private destroy$ = new Subject<void>();
   private updateSizeSub$: Subscription | null = null;
+  private isViewInitialized = false;
 
-  @Output('after-load-complete') afterLoadComplete =
-    new EventEmitter<PDFDocumentProxy>();
-  @Output('page-rendered') pageRendered = new EventEmitter<CustomEvent>();
-  @Output('pages-initialized') pageInitialized =
-    new EventEmitter<CustomEvent>();
-  @Output('text-layer-rendered') textLayerRendered =
-    new EventEmitter<CustomEvent>();
-  @Output('error') onError = new EventEmitter<any>();
-  @Output('on-progress') onProgress = new EventEmitter<PDFProgressData>();
-  @Output() pageChange: EventEmitter<number> = new EventEmitter<number>(true);
-  @Input() src?: string | Uint8Array | PDFSource;
+  readonly afterLoadComplete = output<PDFDocumentProxy>({ alias: 'after-load-complete' });
+  readonly pageRendered = output<CustomEvent>({ alias: 'page-rendered' });
+  readonly pageInitialized = output<CustomEvent>({ alias: 'pages-initialized' });
+  readonly textLayerRendered = output<CustomEvent>({ alias: 'text-layer-rendered' });
+  readonly onError = output<any>({ alias: 'error' });
+  readonly onProgress = output<PDFProgressData>({ alias: 'on-progress' });
+  readonly pageChange = output<number>();
+  readonly src = input<string | Uint8Array | PDFSource>();
+  readonly page = input(1, { alias: 'page', transform: pageTransform });
+  readonly cMapsUrl = input(PdfViewerComponent.DEFAULT_C_MAPS_URL, { alias: 'c-maps-url' });
+  readonly renderText = input(true, { alias: 'render-text' });
+  readonly renderTextMode = input(RenderTextMode.ENABLED, { alias: 'render-text-mode' });
+  readonly originalSize = input(true, { alias: 'original-size' });
+  readonly showAll = input(true, { alias: 'show-all' });
+  readonly stickToPage = input(false, { alias: 'stick-to-page' });
+  readonly zoomScale = input<ZoomScale>('page-width', { alias: 'zoom-scale' });
 
-  @Input('c-maps-url')
-  set cMapsUrl(cMapsUrl: string) {
-    this._cMapsUrl = cMapsUrl;
-  }
+  readonly zoom = input(1, { alias: 'zoom', transform: validZoom });
+  readonly zoomChange = output<number>();
+  readonly rotation = input(0, { alias: 'rotation', transform: validRotation });
+  readonly externalLinkTarget = input('blank', { alias: 'external-link-target' });
 
-  @Input('page')
-  set page(_page: number | string | any) {
-    _page = parseInt(_page, 10) || 1;
-    const originalPage = _page;
+  readonly autoresize = input(true, { alias: 'autoresize', transform: booleanAttribute });
+  readonly fitToPage = input(false, { alias: 'fit-to-page', transform: booleanAttribute });
+  readonly showBorders = input(false, { alias: 'show-borders', transform: booleanAttribute });
 
-    if (this._pdf) {
-      _page = this.getValidPageNumber(_page);
-    }
-
-    this._page = _page;
-    if (originalPage !== _page) {
-      this.pageChange.emit(_page);
-    }
-  }
-
-  @Input('render-text')
-  set renderText(renderText: boolean) {
-    this._renderText = renderText;
-  }
-
-  @Input('render-text-mode')
-  set renderTextMode(renderTextMode: RenderTextMode) {
-    this._renderTextMode = renderTextMode;
-  }
-
-  @Input('original-size')
-  set originalSize(originalSize: boolean) {
-    this._originalSize = originalSize;
-  }
-
-  @Input('show-all')
-  set showAll(value: boolean) {
-    this._showAll = value;
-  }
-
-  @Input('stick-to-page')
-  set stickToPage(value: boolean) {
-    this._stickToPage = value;
-  }
-
-  @Input()
-  set zoom(value: number) {
-    if (value <= 0) {
-      return;
-    }
-
-    this.zoomService.zoom = value;
-    this.zoomService.limitZoom();
-  }
-  get zoom(): number {
-    return this.zoomService.zoom;
-  }
-  @Output() zoomChange = new EventEmitter<number>();
-
-  @Input('zoom-scale')
-  set zoomScale(value: ZoomScale) {
-    this._zoomScale = value;
-  }
-  get zoomScale(): ZoomScale {
-    return this._zoomScale;
-  }
-
-  @Input('rotation')
-  set rotation(value: number) {
-    if (!(typeof value === 'number' && value % 90 === 0)) {
-      console.warn('Invalid pages rotation angle.');
-      return;
-    }
-
-    this._rotation = value;
-  }
-
-  @Input('external-link-target')
-  set externalLinkTarget(value: string) {
-    this._externalLinkTarget = value;
-  }
-
-  @Input('autoresize')
-  set autoresize(value: boolean) {
-    this._canAutoResize = Boolean(value);
-  }
-
-  @Input('fit-to-page')
-  set fitToPage(value: boolean) {
-    this._fitToPage = Boolean(value);
-  }
-
-  @Input('show-borders')
-  set showBorders(value: boolean) {
-    this._showBorders = Boolean(value);
-  }
-
-  @Input() isWheelZoom = true;
-  @Input() isWheelCtrlZoom = true;
-  @Input() isOptimizeZoom = true;
-  @Input('minZoom') set minZoom(value: number) {
-    this.zoomService.minZoom = value;
-    this.zoomService.limitZoom();
-  }
-  @Input('maxZoom') set maxZoom(value: number) {
-    this.zoomService.maxZoom = value;
-    this.zoomService.limitZoom();
-  }
-  @Input('enablePan') set enablePan(enablePan: boolean) {
-    this.panService.enablePan = enablePan;
-
-    const cursor = enablePan ? 'grab' : 'default';
-    if (this.pdfViewerContainer?.nativeElement) {
-      this.pdfViewerContainer.nativeElement.style.cursor = cursor;
-    }
-  }
-  @Input() disableStream = false;
-  @Input() disableRange = false;
+  readonly isWheelZoom = input(true, { transform: booleanAttribute });
+  readonly isWheelCtrlZoom = input(true, { transform: booleanAttribute });
+  readonly isOptimizeZoom = input(true, { transform: booleanAttribute });
+  readonly minZoom = input(0);
+  readonly maxZoom = input(0);
+  readonly enablePan = input(false, { transform: booleanAttribute });
+  readonly disableStream = input(false, { transform: booleanAttribute });
+  readonly disableRange = input(false, { transform: booleanAttribute });
 
   static getLinkTarget(type: string) {
     switch (type) {
@@ -275,11 +175,6 @@ export class PdfViewerComponent
     return null;
   }
 
-  private readonly element = inject(ElementRef<HTMLElement>);
-  private readonly ngZone = inject(NgZone);
-  private readonly zoomService = inject(ZoomService);
-  protected readonly panService = inject(PanService);
-
   constructor() {
     if (isSSR()) {
       return;
@@ -288,9 +183,7 @@ export class PdfViewerComponent
     let pdfWorkerSrc: string;
 
     const pdfJsVersion: string = (PDFJS as any).version;
-    const versionSpecificPdfWorkerUrl: string = (window as any)[
-      `pdfWorkerSrc${pdfJsVersion}`
-    ];
+    const versionSpecificPdfWorkerUrl: string = (window as any)[`pdfWorkerSrc${pdfJsVersion}`];
 
     if (versionSpecificPdfWorkerUrl) {
       pdfWorkerSrc = versionSpecificPdfWorkerUrl;
@@ -301,7 +194,8 @@ export class PdfViewerComponent
     ) {
       pdfWorkerSrc = (window as any).pdfWorkerSrc;
     } else {
-      pdfWorkerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfJsVersion}/legacy/build/pdf.worker.min.mjs`;
+      pdfWorkerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfJsVersion
+        }/legacy/build/pdf.worker.min.mjs`;
     }
 
     assign(GlobalWorkerOptions, 'workerSrc', pdfWorkerSrc);
@@ -312,7 +206,7 @@ export class PdfViewerComponent
       return;
     }
 
-    const offset = this.pdfViewerContainer?.nativeElement.offsetParent;
+    const offset = this.pdfViewerContainer().nativeElement.offsetParent;
 
     if (this.isVisible === true && offset == null) {
       this.isVisible = false;
@@ -324,38 +218,42 @@ export class PdfViewerComponent
 
       setTimeout(() => {
         this.initialize();
-        this.ngOnChanges({ src: this.src } as any);
+        this.ngOnChanges({ src: this.src(), page: this.page() } as any);
       });
     }
   }
 
   ngAfterViewInit(): void {
+    this.isViewInitialized = true;
     this.zoomService.initSettings(
-      this.pdfViewerContainer?.nativeElement,
-      this.isWheelZoom,
-      this.isWheelCtrlZoom
+      this.pdfViewerContainer().nativeElement,
+      this.isWheelZoom(),
+      this.isWheelCtrlZoom()
     );
+    this.applyPanCursor();
   }
 
-  ngOnInit(): void {
+  ngOnInit() {
     this.initialize();
     this.setupResizeListener();
   }
 
-  ngOnDestroy(): void {
-    if (this.updateSizeSub$) {
-      this.updateSizeSub$.unsubscribe();
-    }
+  ngOnDestroy() {
+    this.updateSizeSub$?.unsubscribe();
 
     this.destroy$.next();
     this.destroy$.complete();
 
     this.clear();
-    this.zoomService.removeListeners(this.pdfViewerContainer?.nativeElement);
+    if (this.isViewInitialized) {
+      this.zoomService.removeListeners(this.pdfViewerContainer().nativeElement);
+    }
     this.loadingTask = null;
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
+  ngOnChanges(changes: SimpleChanges) {
+    this.syncZoomAndPanInputs(changes);
+
     if (isSSR() || !this.isVisible) {
       return;
     }
@@ -368,81 +266,116 @@ export class PdfViewerComponent
         this.resetPdfDocument();
       }
       if ('page' in changes) {
-        const { page } = changes;
-        if (page.currentValue === this._latestScrolledPage) {
-          return;
-        }
-
-        // New form of page changing: The viewer will now jump to the specified page when it is changed.
-        // This behavior is introduced by using the PDFSinglePageViewer
-        this.pdfViewer.scrollPageIntoView({ pageNumber: this._page });
+        this.handlePageChange();
       }
 
       this.update();
     }
   }
 
-  updateSize(): void {
-    if (this.updateSizeSub$) {
-      this.updateSizeSub$.unsubscribe();
+  // Synced before the visibility check so the values are already in place
+  // when a hidden viewer becomes visible and renders for the first time.
+  private syncZoomAndPanInputs(changes: SimpleChanges): void {
+    if ('minZoom' in changes) {
+      this.zoomService.minZoom = this.minZoom();
     }
+    if ('maxZoom' in changes) {
+      this.zoomService.maxZoom = this.maxZoom();
+    }
+    if ('zoom' in changes) {
+      this.zoomService.zoom = this.zoom();
+    }
+    if ('zoom' in changes || 'minZoom' in changes || 'maxZoom' in changes) {
+      this.zoomService.limitZoom();
+    }
+    if ('enablePan' in changes) {
+      this.panService.enablePan = this.enablePan();
+      this.applyPanCursor();
+    }
+    if (this.isViewInitialized && ('isWheelZoom' in changes || 'isWheelCtrlZoom' in changes)) {
+      this.zoomService.initSettings(
+        this.pdfViewerContainer().nativeElement,
+        this.isWheelZoom(),
+        this.isWheelCtrlZoom()
+      );
+    }
+  }
+
+  private applyPanCursor(): void {
+    // viewChild.required throws when read before the view is created,
+    // which is the case for the first ngOnChanges.
+    if (!this.isViewInitialized) {
+      return;
+    }
+
+    this.pdfViewerContainer().nativeElement.style.cursor = this.enablePan() ? 'grab' : 'default';
+  }
+
+  private handlePageChange(): void {
+    const requested = this.page();
+    const clamped = this.getValidPageNumber(requested);
+    if (clamped !== this._page) {
+      this._page = clamped;
+      if (clamped !== requested) {
+        this.pageChange.emit(clamped);
+      }
+      if (clamped !== this._latestScrolledPage) {
+        this.pdfViewer.scrollPageIntoView({ pageNumber: clamped });
+      }
+    }
+  }
+
+  public updateSize() {
+    this.updateSizeSub$?.unsubscribe();
 
     this.updateSizeSub$ = combineLatest([
       from(this._pdf!.getPage(this.pdfViewer.currentPageNumber)),
-      this.zoomService.triggerUpdateSize$,
+      this.zoomService.triggerUpdateSize$
     ])
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: ([page]: [PDFPageProxy, void]) => {
-          if (this.isOptimizeZoom || this.isWheelZoom) {
-            this.zoomService.saveScrollPosition(
-              this.pdfViewerContainer?.nativeElement
-            );
+          const container = this.pdfViewerContainer().nativeElement;
+          if (this.isOptimizeZoom() || this.isWheelZoom()) {
+            this.zoomService.saveScrollPosition(container);
           }
 
-          const rotation = this._rotation + page.rotate;
+          const rotation = this.rotation() + page.rotate;
           const viewportWidth =
             page.getViewport({
               scale: this.zoomService.zoom,
-              rotation,
+              rotation
             }).width * PdfViewerComponent.CSS_UNITS;
           let scale = this.zoomService.zoom;
           let stickToPage = true;
 
           // Scale the document when it shouldn't be in original size or doesn't fit into the viewport
           if (
-            !this._originalSize ||
-            (this._fitToPage &&
-              viewportWidth >
-                this.pdfViewerContainer?.nativeElement.clientWidth)
+            !this.originalSize() ||
+            (this.fitToPage() &&
+              viewportWidth > container.clientWidth)
           ) {
             const viewPort = page.getViewport({ scale: 1, rotation });
             scale = this.getScale(viewPort.width, viewPort.height);
-            stickToPage = !this._stickToPage;
+            stickToPage = !this.stickToPage();
           }
 
           this.pdfViewer.currentScale = scale;
+          if (stickToPage && page.pageNumber !== this._latestScrolledPage)
+            this.pdfViewer.scrollPageIntoView({ pageNumber: page.pageNumber, ignoreDestinationZoom: true })
 
-          if (stickToPage)
-            this.pdfViewer.scrollPageIntoView({
-              pageNumber: page.pageNumber,
-              ignoreDestinationZoom: true,
-            });
-
-          if (this.isOptimizeZoom || this.isWheelZoom) {
-            this.zoomService.restoreScrollPosition(
-              this.pdfViewerContainer?.nativeElement
-            );
+          if (this.isOptimizeZoom() || this.isWheelZoom()) {
+            this.zoomService.restoreScrollPosition(container);
           }
 
           page.cleanup();
 
           this.zoomChange.emit(this.zoomService.zoom);
-        },
+        }
       });
   }
 
-  clear(): void {
+  public clear() {
     if (this.pageScrollTimeout) {
       clearTimeout(this.pageScrollTimeout);
     }
@@ -462,10 +395,8 @@ export class PdfViewerComponent
     this.pdfFindController && this.pdfFindController.setDocument(null as any);
   }
 
-  private getPDFLinkServiceConfig(): {} {
-    const linkTarget = PdfViewerComponent.getLinkTarget(
-      this._externalLinkTarget
-    );
+  private getPDFLinkServiceConfig() {
+    const linkTarget = PdfViewerComponent.getLinkTarget(this.externalLinkTarget());
 
     if (linkTarget) {
       return { externalLinkTarget: linkTarget };
@@ -474,7 +405,7 @@ export class PdfViewerComponent
     return {};
   }
 
-  private initEventBus(): void {
+  private initEventBus() {
     this.eventBus = createEventBus(PDFJSViewer, this.destroy$);
 
     fromEvent<CustomEvent>(this.eventBus, 'pagerendered')
@@ -509,10 +440,10 @@ export class PdfViewerComponent
       });
   }
 
-  private initPDFServices(): void {
+  private initPDFServices() {
     this.pdfLinkService = new PDFJSViewer.PDFLinkService({
       eventBus: this.eventBus,
-      ...this.getPDFLinkServiceConfig(),
+      ...this.getPDFLinkServiceConfig()
     });
     this.pdfFindController = new PDFJSViewer.PDFFindController({
       eventBus: this.eventBus,
@@ -524,10 +455,10 @@ export class PdfViewerComponent
     return {
       eventBus: this.eventBus,
       container: this.element.nativeElement.querySelector('div')!,
-      removePageBorders: !this._showBorders,
+      removePageBorders: !this.showBorders(),
       linkService: this.pdfLinkService,
-      textLayerMode: this._renderText
-        ? this._renderTextMode
+      textLayerMode: this.renderText()
+        ? this.renderTextMode()
         : RenderTextMode.DISABLED,
       findController: this.pdfFindController,
       l10n: new PDFJSViewer.GenericL10n('en'),
@@ -536,21 +467,17 @@ export class PdfViewerComponent
     };
   }
 
-  private setupViewer(): void {
+  private setupViewer() {
     if (this.pdfViewer) {
       this.pdfViewer.setDocument(null as any);
     }
 
-    assign(PDFJS, 'disableTextLayer', !this._renderText);
-
     this.initPDFServices();
 
-    if (this._showAll) {
+    if (this.showAll()) {
       this.pdfViewer = new PDFJSViewer.PDFViewer(this.getPDFOptions());
     } else {
-      this.pdfViewer = new PDFJSViewer.PDFSinglePageViewer(
-        this.getPDFOptions()
-      );
+      this.pdfViewer = new PDFJSViewer.PDFSinglePageViewer(this.getPDFOptions());
     }
     this.pdfLinkService.setViewer(this.pdfViewer);
 
@@ -569,46 +496,43 @@ export class PdfViewerComponent
     return page;
   }
 
-  private getDocumentParams():
-    | string
-    | Uint8Array
-    | DocumentInitParameters
-    | undefined {
-    const srcType = typeof this.src;
+  private getDocumentParams() {
+    const srcType = typeof this.src();
 
-    if (!this._cMapsUrl) {
-      return this.src;
+    if (!this.cMapsUrl()) {
+      return this.src();
     }
 
     const params: any = {
-      cMapUrl: this._cMapsUrl,
+      cMapUrl: this.cMapsUrl(),
       cMapPacked: true,
       enableXfa: true,
     };
     params.isEvalSupported = false; // http://cve.org/CVERecord?id=CVE-2024-4367
 
     if (srcType === 'string') {
-      params.url = this.src;
+      params.url = this.src();
     } else if (srcType === 'object') {
-      if ((this.src as any).byteLength !== undefined) {
-        params.data = this.src;
+      if ((this.src() as any).byteLength !== undefined) {
+        params.data = this.src();
       } else {
-        Object.assign(params, this.src);
+        Object.assign(params, this.src());
       }
     }
 
-    params.disableStream = this.disableStream;
-    params.disableRange = this.disableRange;
+    params.disableStream = this.disableStream();
+    params.disableRange = this.disableRange();
 
     return params;
   }
 
-  private loadPDF(): void {
-    if (!this.src) {
+  private loadPDF() {
+    const srcValue = this.src();
+    if (!srcValue) {
       return;
     }
 
-    if (this.lastLoaded === this.src) {
+    if (this.lastLoaded === srcValue) {
       this.update();
       return;
     }
@@ -623,7 +547,7 @@ export class PdfViewerComponent
       this.onProgress.emit(progressData);
     };
 
-    const src = this.src;
+    const src = srcValue;
 
     from(this.loadingTask!.promise as Promise<PDFDocumentProxy>)
       .pipe(takeUntil(this.destroy$))
@@ -640,32 +564,36 @@ export class PdfViewerComponent
         error: (error) => {
           this.lastLoaded = null;
           this.onError.emit(error);
-        },
+        }
       });
   }
 
-  private update(): void {
-    this.page = this._page;
-
+  private update() {
     this.render();
   }
 
-  private render(): void {
-    this._page = this.getValidPageNumber(this._page);
+  private render() {
+    const clamped = this.getValidPageNumber(this.page());
+    if (clamped !== this._page) {
+      this._page = clamped;
+      this.pageChange.emit(clamped);
+    }
 
     if (
-      this._rotation !== 0 ||
-      this.pdfViewer.pagesRotation !== this._rotation
+      this.rotation() !== 0 ||
+      this.pdfViewer.pagesRotation !== this.rotation()
     ) {
       // wait until at least the first page is available.
       this.pdfViewer.firstPagePromise?.then(
-        () => (this.pdfViewer.pagesRotation = this._rotation)
+        () => (this.pdfViewer.pagesRotation = this.rotation())
       );
     }
 
-    if (this._stickToPage) {
+    if (this.stickToPage()) {
       setTimeout(() => {
-        this.pdfViewer.currentPageNumber = this._page;
+        if (this.pdfViewer.currentPageNumber !== this._page) {
+          this.pdfViewer.currentPageNumber = this._page;
+        }
       });
     }
 
@@ -674,20 +602,16 @@ export class PdfViewerComponent
       const sub = this.pageInitialized.subscribe(() => {
         this.updateSize();
         sub.unsubscribe();
-      });
+      })
     } else {
       this.updateSize();
     }
   }
 
-  private getScale(viewportWidth: number, viewportHeight: number): number {
-    const borderSize = this._showBorders
-      ? 2 * PdfViewerComponent.BORDER_WIDTH
-      : 0;
-    const pdfContainerWidth =
-      this.pdfViewerContainer?.nativeElement.clientWidth - borderSize;
-    const pdfContainerHeight =
-      this.pdfViewerContainer?.nativeElement.clientHeight - borderSize;
+  private getScale(viewportWidth: number, viewportHeight: number) {
+    const borderSize = this.showBorders() ? 2 * PdfViewerComponent.BORDER_WIDTH : 0;
+    const pdfContainerWidth = this.pdfViewerContainer().nativeElement.clientWidth - borderSize;
+    const pdfContainerHeight = this.pdfViewerContainer().nativeElement.clientHeight - borderSize;
 
     if (
       pdfContainerHeight === 0 ||
@@ -699,7 +623,7 @@ export class PdfViewerComponent
     }
 
     let ratio = 1;
-    switch (this._zoomScale) {
+    switch (this.zoomScale()) {
       case 'page-fit':
         ratio = Math.min(
           pdfContainerHeight / viewportHeight,
@@ -718,7 +642,7 @@ export class PdfViewerComponent
     return (this.zoomService.zoom * ratio) / PdfViewerComponent.CSS_UNITS;
   }
 
-  private resetPdfDocument(): void {
+  private resetPdfDocument() {
     this.pdfLinkService.setDocument(this._pdf, null);
     this.pdfFindController.setDocument(this._pdf!);
     this.pdfViewer.setDocument(this._pdf!);
@@ -743,7 +667,7 @@ export class PdfViewerComponent
       fromEvent(window, 'resize')
         .pipe(
           debounceTime(100),
-          filter(() => this._canAutoResize && !!this._pdf),
+          filter(() => this.autoresize() && !!this._pdf),
           takeUntil(this.destroy$)
         )
         .subscribe(() => {

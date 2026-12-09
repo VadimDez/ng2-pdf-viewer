@@ -28,11 +28,13 @@ export class PanService {
   }
 
   endPan(container: HTMLElement): void {
+    // Cleared even when pan is off, so a drag interrupted by disabling pan does not resume on hover.
+    this.isPanning = false;
+
     if (!this.enablePan) {
       return;
     }
 
-    this.isPanning = false;
     container.style.cursor = 'grab';
   }
 

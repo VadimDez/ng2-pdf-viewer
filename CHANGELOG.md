@@ -1,5 +1,46 @@
 # Changelog
 
+## 11.0.0 - 03.12.2026
+
+- [[#1228](https://github.com/VadimDez/ng2-pdf-viewer/pull/1228)] - Upgrade to Angular 21, standalone components, signals API, zoneless support, and pdfjs-dist 5
+
+### Breaking Changes
+
+- **Angular 21 required** — minimum Angular version is now 21 (upgraded through 17 → 18 → 19 → 20 → 21)
+- **Standalone component** — `PdfViewerModule` has been removed; import `PdfViewerComponent` directly in your standalone component or module imports
+- **Signal-based inputs** — all `@Input()` decorators migrated to signal `input()` functions; if you were accessing inputs programmatically via `component.someInput`, use `component.someInput()` instead
+- **Signal-based outputs** — all `@Output()` decorators migrated to the `output()` function
+- **pdfjs-dist 5.6.205** — upgraded from pdfjs-dist v4 to v5; worker URL now defaults to `pdfjs-dist@5.x` CDN path
+- **Protractor removed** — e2e tests via Protractor are no longer included
+- **TSLint removed** — linting migrated to `@angular-eslint`
+
+## Migrating to v11
+
+**Template bindings are unchanged.** Every `[input]`, `(output)`, and `[(two-way)]` binding on `<pdf-viewer>` works exactly as before — same names, same payload types, same kebab-case aliases. The only required change for most consumers is the **import**:
+
+```diff
+- import { PdfViewerModule } from 'ng2-pdf-viewer';
++ import { PdfViewerComponent } from 'ng2-pdf-viewer';
+
+  @NgModule({          // or @Component({...}) for standalone hosts
+-   imports: [PdfViewerModule],
++   imports: [PdfViewerComponent],
+  })
+```
+
+Other v11 changes that may affect you only if you read or write the component instance directly from TypeScript (rare):
+
+- Inputs are now signals. If you held a `@ViewChild` reference and read `pdfComponent.zoom`, change it to `pdfComponent.zoom()`.
+- Inputs are readonly. If you assigned `pdfComponent.zoom = 1.5` from code, switch to template binding `[zoom]="myZoom"` — direct assignment no longer compiles.
+- Minimum Angular is 17.0.0 (was 5+). Minimum Node is 20.19+ / 22.12+ / 24+.
+- Bundled `pdfjs-dist` upgraded from 4.x to 5.x. This raises the minimum browser requirement to Chrome ≥ 110. If you override `window.pdfWorkerSrc`, the worker file path (`legacy/build/pdf.worker.min.mjs`) is unchanged — only the version in the CDN URL changes automatically.
+
+### Features
+
+- Zoneless change detection support — demo app bootstraps with `provideZonelessChangeDetection()`
+- Migrated build to `@angular/build:application` builder (esbuild-based)
+- Replaced `webpack-bundle-analyzer` with `esbuild-visualizer`
+
 ## 10.4.0 - 01.12.2024
 
 - [[#1148](https://github.com/VadimDez/ng2-pdf-viewer/issues/1148)] - Update pdfjs-dist dependency to the latest version for better compatibility

@@ -67,6 +67,15 @@ describe(PanService.name, () => {
       expect(container.style.cursor).toBe('');
     });
 
+    it('should stop an ongoing pan even if enablePan was turned off meanwhile', () => {
+      service['isPanning'] = true;
+      service.enablePan = false;
+
+      service.endPan(container);
+
+      expect(service['isPanning']).toBeFalse();
+    });
+
     it('should end panning and set cursor if enablePan is true', () => {
       service.enablePan = true;
       service['isPanning'] = true;

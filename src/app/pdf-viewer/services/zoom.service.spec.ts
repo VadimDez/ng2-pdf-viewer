@@ -187,6 +187,23 @@ describe(ZoomService.name, () => {
       expect(service['isPinching']).toBeFalse();
       expect(service['lastDistance']).toBe(0);
     });
+
+    it('should prevent the default action of the touchend that ends a pinch', () => {
+      service['isPinching'] = true;
+      const touchEvent = new TouchEvent('touchend', { touches: [], cancelable: true });
+
+      service['onTouchEnd'](touchEvent);
+
+      expect(touchEvent.defaultPrevented).toBeTrue();
+    });
+
+    it('should not prevent the default action of a plain tap', () => {
+      const touchEvent = new TouchEvent('touchend', { touches: [], cancelable: true });
+
+      service['onTouchEnd'](touchEvent);
+
+      expect(touchEvent.defaultPrevented).toBeFalse();
+    });
   });
 
   describe('limitZoom', () => {
