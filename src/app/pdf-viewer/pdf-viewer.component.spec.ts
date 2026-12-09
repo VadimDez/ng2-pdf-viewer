@@ -81,6 +81,57 @@ describe(PdfViewerComponent.name, () => {
     });
   });
 
+  describe('Angular zone', () => {
+    it('should register zoom and pan listeners outside the zone', async () => {
+      const ngZone = (pdfViewer as any).ngZone;
+      let outside = false;
+      spyOn(ngZone, 'runOutsideAngular').and.callFake((fn: () => unknown) => {
+        outside = true;
+        try {
+          return fn();
+        } finally {
+          outside = false;
+        }
+      });
+      const initSettings = spyOn((pdfViewer as any).zoomService, 'initSettings').and.callFake(() =>
+        expect(outside).withContext('zoom listeners').toBeTrue()
+      );
+      const attach = spyOn((pdfViewer as any).panService, 'attach').and.callFake(() =>
+        expect(outside).withContext('pan listeners').toBeTrue()
+      );
+
+      pdfViewerFixture.componentRef.setInput('enable-pan', true);
+      await pdfViewerFixture.whenStable();
+
+      expect(initSettings).toHaveBeenCalled();
+      expect(attach).toHaveBeenCalled();
+    });
+
+    it('should rescale inside the zone', async () => {
+      const ngZone = (pdfViewer as any).ngZone;
+      let inside = false;
+      spyOn(ngZone, 'run').and.callFake((fn: () => unknown) => {
+        inside = true;
+        try {
+          return fn();
+        } finally {
+          inside = false;
+        }
+      });
+      (pdfViewer as any).isInitialized = true;
+      (pdfViewer as any)._pdf = { numPages: 1, getPage: () => Promise.resolve({ pageNumber: 1 }) };
+      (pdfViewer as any).pdfViewer = { currentPageNumber: 1, setDocument: () => {} };
+      const applySize = spyOn(pdfViewer as any, 'applySize').and.callFake(() =>
+        expect(inside).withContext('applySize').toBeTrue()
+      );
+
+      pdfViewer.updateSize();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+
+      expect(applySize).toHaveBeenCalled();
+    });
+  });
+
   describe('updateSize', () => {
     const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
