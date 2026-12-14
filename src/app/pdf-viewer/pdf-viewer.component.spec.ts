@@ -3,8 +3,8 @@ import { Component, provideZonelessChangeDetection } from '@angular/core';
 
 import { PdfViewerComponent } from './pdf-viewer.component';
 
-import { GlobalWorkerOptions } from 'pdfjs-dist';
-import * as PDFJS from 'pdfjs-dist';
+import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import * as PDFJS from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 @Component({
   template: `

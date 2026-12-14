@@ -592,6 +592,10 @@ custom path _just for that version_. This way setting the global window var won'
 (window as any)['pdfWorkerSrc6.5.438'] = '/pdf.worker.mjs';
 ```
 
+### Legacy build of pdf.js
+
+Both the worker and the code running on the main thread use the legacy build of pdf.js (`pdfjs-dist/legacy/...`). The legacy build polyfills newer JavaScript APIs (for example `Map.prototype.getOrInsertComputed`, `Promise.try`, `URL.parse`, `Math.sumPrecise` and `Uint8Array.fromBase64`), so the viewer also works in browsers that lack them. If you host the worker yourself, serve `pdfjs-dist/legacy/build/pdf.worker.min.mjs`.
+
 ## Search in the PDF
 
 Use `eventBus` for the search functionality.
