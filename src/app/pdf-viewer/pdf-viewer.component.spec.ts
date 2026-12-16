@@ -145,6 +145,28 @@ describe('AppComponent', () => {
     });
   });
 
+  describe('src set before the deferred initialization ran', () => {
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    it('should not load before the event bus exists, and load once initialized', () => {
+      // The viewer becomes visible and schedules initialize() in a setTimeout.
+      pdfViewerFixture.detectChanges();
+      expect(pdfViewer.eventBus).toBeUndefined();
+
+      // A src arriving before that timeout fired used to reach loadPDF without an event bus:
+      // "Cannot read properties of undefined (reading 'on')" in PDFFindController.
+      pdfViewerFixture.componentRef.setInput('src', 'https://localhost:4200/test.pdf');
+      expect(() => pdfViewerFixture.detectChanges()).not.toThrow();
+
+      // The deferred initialization loads the current src.
+      const loadPDF = spyOn(pdfViewer as any, 'loadPDF');
+      jasmine.clock().tick(0);
+      expect(pdfViewer.eventBus).toBeDefined();
+      expect(loadPDF).toHaveBeenCalled();
+    });
+  });
+
   describe('pdf.worker location', () => {
     const curPdfJsVersion = (PDFJS as any).version;
 

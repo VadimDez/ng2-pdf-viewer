@@ -238,7 +238,10 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
   }
 
   ngOnChanges(changes: SimpleChanges) {
-    if (isSSR() || !this.isVisible) {
+    // isVisible turns true in ngAfterViewChecked, but the event bus is only created by the initialize()
+    // scheduled there. Changes arriving in between are picked up by that deferred call, which runs
+    // ngOnChanges with the current src and page itself.
+    if (isSSR() || !this.isInitialized) {
       return;
     }
 
