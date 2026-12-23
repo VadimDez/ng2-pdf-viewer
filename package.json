@@ -50,7 +50,7 @@
   },
   "devDependencies": {
     "@angular/animations": "^21.2.9",
-    "@angular/build": "^21.2.7",
+    "@angular/build": "^22.3.2",
     "@angular/cdk": "^21.2.7",
     "@angular/cli": "~21.2.7",
     "@angular/common": "^21.2.9",
