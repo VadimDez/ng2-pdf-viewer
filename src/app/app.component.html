@@ -125,7 +125,8 @@
           Previous
         </button>
         <mat-form-field class="page-number">
-          <input matInput type="number" placeholder="Page" [ngModel]="page()" (ngModelChange)="page.set($event)" pattern="-?[0-9]*(\.[0-9]+)?">
+          <mat-label>Page</mat-label>
+          <input matInput type="number" [ngModel]="page()" (ngModelChange)="page.set($event)" pattern="-?[0-9]*(\.[0-9]+)?">
           <mat-error>Input is not a number!</mat-error>
         </mat-form-field>
         @if (pdf) {
