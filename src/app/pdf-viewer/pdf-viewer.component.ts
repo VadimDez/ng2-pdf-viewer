@@ -105,6 +105,8 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
 
   private static readonly DEFAULT_C_MAPS_URL =
     typeof PDFJS !== 'undefined' ? `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/cmaps/` : undefined;
+  private static readonly DEFAULT_WASM_URL =
+    typeof PDFJS !== 'undefined' ? `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/wasm/` : undefined;
   private _imageResourcesPath =
     typeof PDFJS !== 'undefined' ? `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/web/images/` : undefined;
   private _pdf: PDFDocumentProxy | undefined;
@@ -133,6 +135,9 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
   readonly page = input(1, { alias: 'page', transform: pageTransform });
   readonly cMapsUrl = input(PdfViewerComponent.DEFAULT_C_MAPS_URL, {
     alias: 'c-maps-url'
+  });
+  readonly wasmUrl = input(PdfViewerComponent.DEFAULT_WASM_URL, {
+    alias: 'wasm-url'
   });
   readonly renderText = input(true, { alias: 'render-text' });
   readonly renderTextMode = input(RenderTextMode.ENABLED, {
@@ -430,6 +435,7 @@ export class PdfViewerComponent implements OnChanges, OnInit, OnDestroy, AfterVi
     const params: any = {
       cMapUrl: this.cMapsUrl(),
       cMapPacked: true,
+      wasmUrl: this.wasmUrl() || undefined,
       enableXfa: true
     };
     params.isEvalSupported = false; // http://cve.org/CVERecord?id=CVE-2024-4367

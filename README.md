@@ -168,6 +168,7 @@ No additional configuration is required on the library side.
 - [[show-all]](#show-all)
 - [[autoresize]](#autoresize)
 - [[c-maps-url]](#c-maps-url)
+- [[wasm-url]](#wasm-url)
 - [[show-borders]](#show-borders)
 - [(after-load-complete)](#after-load-complete)
 - [(page-rendered)](#page-rendered)
@@ -399,6 +400,24 @@ Url for non-latin characters source maps.
 Default url is `https://unpkg.com/pdfjs-dist@<version>/cmaps/` where `<version>` matches the bundled `pdfjs-dist` version.
 
 To serve cmaps on your own you need to copy `node_modules/pdfjs-dist/cmaps` to `assets/cmaps`.
+
+#### [wasm-url]
+
+| Property   | Type     | Required |
+| ---------- | -------- | -------- |
+| [wasm-url] | _string_ | Optional |
+
+Url for the image decoders of pdf.js. Without them JPEG 2000 and JBIG2 images, which are common in scanned documents, stay blank.
+
+```
+[wasm-url]="'assets/wasm/'"
+```
+
+The url has to end with a slash.
+
+Default url is `https://unpkg.com/pdfjs-dist@<version>/wasm/` where `<version>` matches the bundled `pdfjs-dist` version.
+
+To serve the decoders on your own you need to copy `node_modules/pdfjs-dist/wasm` to `assets/wasm`.
 
 ### [show-borders]
 

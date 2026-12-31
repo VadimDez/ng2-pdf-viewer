@@ -88,6 +88,7 @@ describe('AppComponent', () => {
   describe('getDocumentParams', () => {
     const src = 'https://localhost:4200/test.pdf';
     const cMapUrl = 'assets/';
+    const wasmUrl = `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/wasm/`;
 
     it('should check default url', () => {
       const PDFJS = require('pdfjs-dist');
@@ -95,6 +96,7 @@ describe('AppComponent', () => {
       expect(pdfViewer.cMapsUrl()).toBe(
         `https://unpkg.com/pdfjs-dist@${(PDFJS as any).version}/cmaps/`
       );
+      expect(pdfViewer.wasmUrl()).toBe(wasmUrl);
     });
 
     it('should return src', () => {
@@ -112,6 +114,7 @@ describe('AppComponent', () => {
         url: src,
         cMapUrl,
         cMapPacked: true,
+        wasmUrl,
         enableXfa: true,
         isEvalSupported: false,
       });
@@ -125,6 +128,7 @@ describe('AppComponent', () => {
         url: src,
         cMapUrl,
         cMapPacked: true,
+        wasmUrl,
         enableXfa: true,
         isEvalSupported: false,
       });
@@ -139,9 +143,30 @@ describe('AppComponent', () => {
         url: srcUrl,
         cMapUrl,
         cMapPacked: true,
+        wasmUrl,
         enableXfa: true,
         isEvalSupported: false,
       });
+    });
+
+    it('should use a custom wasm url', () => {
+      pdfViewerFixture.componentRef.setInput('src', src);
+      pdfViewerFixture.componentRef.setInput('wasm-url', 'assets/wasm/');
+
+      expect((pdfViewer as any).getDocumentParams().wasmUrl).toBe('assets/wasm/');
+    });
+
+    it('should not pass an empty wasm url', () => {
+      pdfViewerFixture.componentRef.setInput('src', src);
+      pdfViewerFixture.componentRef.setInput('wasm-url', '');
+
+      expect((pdfViewer as any).getDocumentParams().wasmUrl).toBeUndefined();
+    });
+
+    it('should prefer the wasm url of the src object', () => {
+      pdfViewerFixture.componentRef.setInput('src', { url: src, wasmUrl: 'custom/' });
+
+      expect((pdfViewer as any).getDocumentParams().wasmUrl).toBe('custom/');
     });
   });
 
